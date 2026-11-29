@@ -1,0 +1,25 @@
+# Threat model
+
+Assets: account-creation authority, order/customer integrity, verified-email proofs, mail reputation, cryptographic secret and pseudonymous security records. Actors: anonymous visitors, authenticated low-privilege customers, distributed bots and administrators. Boundaries: browser → REST/form validation → plugin services → InnoDB; plugin → WordPress mail provider; administrator → audit UI. HTTPS, server salts, trusted plugin code and database access controls are prerequisites.
+
+| Threat | Foundation controls | Residual risk / acceptance work |
+| --- | --- | --- |
+| OTP brute force | Six digits, CSPRNG, HMAC, five attempts, session verification budget, expiry | Distributed identity rotation; load and concurrency tests |
+| Replay | Atomic challenge consumption, generation binding, single-use registration proof | Checkout proofs deliberately reusable for 15-minute retries |
+| Email bombing | Persistent IP/email/session counters, cooldown, no automatic retry | Botnets, mailbox aliases, forged requests by compromised same-origin scripts |
+| CSRF | Strict cookie, exact Origin check, session-bound CSRF header | Browser/proxy staging validation and custom headless clients |
+| XSS | Escaped PHP output, DOM textContent, no inline secret configuration | Same-origin XSS elsewhere compromises this boundary |
+| SQL injection | Prepared values, closed table-name allowlist, bounded reads | Review each future migration/query; no user-controlled identifiers |
+| Session fixation | Server-minted 256-bit token, HMAC storage, secure HttpOnly cookie, expiry | No TLS termination inference from arbitrary forwarded headers; sibling-domain cookie attacks need deployment review |
+| Race conditions | InnoDB transactions, consistent session-first lock order, atomic counters, proof row locks | Multi-process stress/deadlock and throughput qualification |
+| Privilege escalation | manage_options for admin/settings; public proof purpose allowlist | Other plugins and privileged admin provisioning remain trusted |
+| API bypass | Early Store API callback filter including checkout route families | Third-party REST, direct wp_insert_user, express/order-pay paths need adapters |
+| Email enumeration | No user existence lookup in verification responses, generic failures | WordPress/WooCommerce's own existing-account responses are not rewritten |
+| Audit-log leakage | No plaintext OTP/email/IP/token; pseudonymous hashes; capability check; bounded UI | Hashes are personal data under some policies; backups and DB operators need access control |
+| Mail failure/leakage | Pending generation unusable until mail accepted, failure invalidates, no content logging | Mail plugins/providers necessarily handle plaintext codes; transport/delivery not guaranteed |
+| Storage failure | Checked writes, generic errors, boot lockdown | Site-wide DB outage can prevent WordPress itself loading; operator recovery |
+| Resource exhaustion | Payload bounds, indexed queries, bounded cleanup, rate counters | Web server/body limits and edge DDoS protection remain necessary |
+
+No external audit is claimed. A compromised server, malicious administrator/plugin, mailbox takeover or intercepted mail cannot be solved by this plugin. HMAC protects low-entropy OTPs against a DB-only leak while salts remain secret. Rotating salts invalidates active session/proof identifiers.
+
+Production acceptance must include real browser CSRF/cookie tests, concurrent correct OTP/proof submissions, authenticated billing email changes, Blocks initialization/payment flow, batch/alternate API encodings, mail failure, SQL outage, migration interruption, HPOS and cache/proxy behavior. The implementation-status document distinguishes executed tests from this required future matrix.

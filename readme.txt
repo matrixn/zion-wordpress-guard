@@ -1,0 +1,26 @@
+=== Zion Email Guard ===
+Contributors: matrixn
+Tags: email verification, security, registration, woocommerce, otp
+Requires PHP: 8.2
+Stable tag: 0.1.0
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+Verify first. Trust by design. Standalone email ownership verification by Zion3D.
+
+== Description ==
+
+Foundation release for staging evaluation. Verifies email ownership before integrated public registration and WooCommerce checkout paths using hashed one-time codes, persistent database rate limits, anonymous sessions and scoped proofs. No paid service is required.
+
+HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks UI and broad production acceptance testing are pending. See README.md and docs/COMPATIBILITY.md for actual tested environments and unsupported channels. Do not assume coverage of third-party registration or accelerated checkout APIs.
+
+== Installation ==
+
+1. Upload zion-email-guard to wp-content/plugins.
+2. Activate on a single HTTPS staging site and inspect Settings > Zion Email Guard.
+3. Use [zion_email_guard] or [zion_email_guard purpose="checkout"] as needed.
+
+== Changelog ==
+
+= 0.1.0 =
+Initial modular foundation, hashed OTP verification, persistent security storage, integrated gates, admin health and auditing, retention, developer tooling and tests.

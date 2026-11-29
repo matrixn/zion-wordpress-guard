@@ -1,0 +1,13 @@
+{
+  "name": "zion-email-guard",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "lint": "eslint assets/*.js"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.16.0",
+    "globals": "17.14.0"
+  }
+}

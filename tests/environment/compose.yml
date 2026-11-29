@@ -1,0 +1,35 @@
+name: zeg-foundation-tests
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MARIADB_ROOT_PASSWORD: local-tests-only
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: local-tests-only
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql
+  cli:
+    image: wordpress:cli-php${ZEG_PHP_VERSION:-8.2}
+    user: "0:0"
+    entrypoint: ["php", "-d", "memory_limit=512M", "/usr/local/bin/wp"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      WP_CLI_ALLOW_ROOT: "1"
+      WP_CLI_CACHE_DIR: /tmp/wp-cli-cache
+      WORDPRESS_DB_HOST: db
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: local-tests-only
+      WORDPRESS_DB_NAME: wordpress
+    volumes:
+      - wp:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/zion-email-guard:ro
+volumes:
+  wp:

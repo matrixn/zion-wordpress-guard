@@ -1,0 +1,41 @@
+<?php
+declare(strict_types=1);
+
+namespace Zion\EmailGuard\Privacy;
+
+use Throwable;
+use Zion\EmailGuard\Contracts\Integration;
+use Zion\EmailGuard\Core\ErrorHandler;
+use Zion\EmailGuard\Database\Connection;
+use Zion\EmailGuard\Settings\Configuration;
+
+final class Retention implements Integration {
+	public function __construct( private readonly Connection $connection, private readonly Configuration $configuration ) {}
+
+	public function register(): void {
+		add_action( 'zeg_cleanup', array( $this, 'cleanup' ) );
+		add_action( 'admin_init', array( $this, 'privacy_notice' ) );
+	}
+
+	public function privacy_notice(): void {
+		if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
+			wp_add_privacy_policy_content( 'Zion Email Guard', '<p>' . esc_html__( 'Email verification temporarily processes your email address and sends a one-time code through the site mail service. The plugin stores keyed hashes of email addresses, IP-based rate-limit identifiers and anonymous session identifiers, plus security events. Verification records expire automatically; audit and delivery records are retained for up to 30 days by default. The secure verification cookie lasts one hour. Mail infrastructure may retain message contents under its own policy.', 'zion-email-guard' ) . '</p>' );
+		}
+	}
+
+	public function cleanup(): void {
+		try {
+			$c = $this->connection;
+			foreach ( array( 'challenges', 'proofs', 'flows', 'limits', 'sessions' ) as $name ) {
+				$table = $c->table( $name );
+				$c->execute( "DELETE FROM `$table` WHERE expires_at<UTC_TIMESTAMP() LIMIT 500" );
+			}
+			foreach ( array( 'deliveries', 'audit' ) as $name ) {
+				$table = $c->table( $name );
+				$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
+			}
+		} catch ( Throwable $error ) {
+			ErrorHandler::report( $error );
+		}
+	}
+}

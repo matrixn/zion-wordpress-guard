@@ -1,0 +1,10 @@
+parameters:
+    level: 5
+    paths:
+        - src
+        - zion-email-guard.php
+    scanFiles:
+        - vendor/php-stubs/wordpress-stubs/wordpress-stubs.php
+        - tests/phpstan/contracts.php
+    tmpDir: .phpstan-cache
+    treatPhpDocTypesAsCertain: false

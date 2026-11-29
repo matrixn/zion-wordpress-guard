@@ -1,0 +1,24 @@
+{
+  "name": "zion3d/zion-email-guard",
+  "description": "Verify first. Trust by design. WordPress and WooCommerce email verification.",
+  "type": "wordpress-plugin",
+  "license": "GPL-2.0-or-later",
+  "require": {"php": ">=8.2"},
+  "autoload": {"psr-4": {"Zion\\EmailGuard\\": "src/"}},
+  "autoload-dev": {"psr-4": {"Zion\\EmailGuard\\Tests\\": "tests/"}},
+  "require-dev": {
+    "phpunit/phpunit": "^11.5",
+    "phpstan/phpstan": "^2.1",
+    "php-stubs/wordpress-stubs": "^6.0",
+    "wp-coding-standards/wpcs": "^3.2",
+    "dealerdirect/phpcodesniffer-composer-installer": "^1.1"
+  },
+  "config": {"allow-plugins": {"dealerdirect/phpcodesniffer-composer-installer": true}, "sort-packages": true},
+  "scripts": {
+    "lint": "php tools/lint.php",
+    "cs": "phpcs",
+    "stan": "phpstan analyse --memory-limit=512M",
+    "test": "phpunit",
+    "check": ["@lint", "@cs", "@stan", "@test"]
+  }
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<ruleset name="Zion Email Guard">
+ <file>src</file><file>zion-email-guard.php</file><file>tests</file>
+ <arg name="extensions" value="php"/>
+ <rule ref="WordPress"/>
+ <exclude-pattern>vendor/*</exclude-pattern>
+ <rule ref="WordPress.Files.FileName"><exclude name="WordPress.Files.FileName"/></rule>
+ <rule ref="WordPress.NamingConventions.PrefixAllGlobals"><exclude name="WordPress.NamingConventions.PrefixAllGlobals"/></rule>
+ <rule ref="Squiz.Commenting"><exclude name="Squiz.Commenting"/></rule>
+ <rule ref="Generic.Commenting.DocComment"><exclude name="Generic.Commenting.DocComment"/></rule>
+ <rule ref="WordPress.DB.DirectDatabaseQuery"><exclude name="WordPress.DB.DirectDatabaseQuery"/></rule>
+ <rule ref="WordPress.DB.PreparedSQL.NotPrepared"><exclude name="WordPress.DB.PreparedSQL.NotPrepared"/></rule>
+ <rule ref="WordPress.DB.PreparedSQL.InterpolatedNotPrepared"><exclude name="WordPress.DB.PreparedSQL.InterpolatedNotPrepared"/></rule>
+</ruleset>

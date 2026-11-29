@@ -1,0 +1,45 @@
+# Architecture
+
+## Composition and boundaries
+
+`zion-email-guard.php` guards direct access, defines version metadata, loads PSR-4 classes and registers lifecycle hooks. `Core/Plugin` composes services in a lazy `Container`; `IntegrationRegistry` registers `Contracts/Integration` implementations. WordPress alone is supported structurally; WooCommerce hooks are installed only when its class exists. No framework or external service is required.
+
+Core owns lifecycle, health and safe error responses. Database owns checked queries, transactions and migrations. Security owns domain-separated HMAC and the fail-closed guard. Verification owns email normalization, challenge state and proofs. Sessions, RateLimiting, Mail and Audit provide focused infrastructure. REST validates origin, CSRF and payload types. Frontend/Templates/Assets render the widget. Settings/Admin own capability-protected options and bounded audit display. Privacy owns retention/policy content. CLI exposes operational commands. Turnstile and Languages document incomplete extension work.
+
+## Data model (schema version 1)
+
+All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The migration obtains a per-prefix advisory lock, creates tables, verifies InnoDB and records the schema version only after successful completion. DDL is resumable, not transactional. Future schema changes must add explicit ordered migration versions; do not edit v1 and expect an upgrade to apply automatically.
+
+| Table | Identity and responsibility |
+| --- | --- |
+| sessions | HMAC token key, one-hour expiry, no raw cookie token |
+| flows | Random ID, session/email hashes, purpose, current generation, expiry |
+| challenges | Composite flow/generation key, HMAC OTP, attempts, pending/consumed state, expiry |
+| proofs | Flow key, session/email/purpose binding, expiry, consumed state |
+| deliveries | Attempt ID, flow ID, pending/accepted/failed, timestamp; no address/body |
+| audit | Allowlisted event, pseudonymous subject hash, UTC timestamp |
+| limits | HMAC bucket key, atomic hit count, expiry |
+
+Binding indexes support proof/flow lookups. Expiry/created indexes support bounded hourly deletion (500 rows/table/run); heavy sites must schedule additional cleanup. No foreign keys: records expire independently; IDs do not authorize anything on their own. Audit/dashboard reads are capped at 50 records. No raw email is persisted, so mail retries require a new request supplying the address.
+
+## Verification transitions
+
+1. Same-origin HTTPS POST creates or reuses a database session and returns its CSRF token with no-store headers.
+2. Challenge issuance applies independent IP/email/session/cooldown counters. Rejected counters commit, preventing rollback-based bypass.
+3. A transaction locks the session and flow, increments generation, deletes previous proofs, writes a pending challenge hash and delivery record. The plaintext OTP exists only in memory and the mail call.
+4. Mail dispatch happens outside the transaction. A second transaction records acceptance/failure and enables or invalidates that generation. Acceptance means `wp_mail()` accepted the message, not inbox delivery.
+5. Verification locks the session/flow/challenge, increments attempts even on failure, compares HMAC in constant time, consumes the successful challenge and creates a 15-minute proof atomically.
+6. Authorization locks the session and proof, checks email/purpose/expiry and consumes registration proofs once. Checkout proofs are reusable for retrying Store API calls within the short window. Resends invalidate prior proofs.
+
+Lock order is session → flow/challenge or proof. Every security write is checked. No cache/transient authorizes an operation. Deadlocks/storage failures deny the request; users can retry. Mail is not retried automatically. No sensitive exception trace/message is logged.
+
+## Hook boundaries
+
+- WP `registration_errors` runs before `register_new_user()` calls user creation.
+- WooCommerce `woocommerce_registration_errors` runs before `wc_create_new_customer()` persists its customer.
+- Classic `woocommerce_after_checkout_validation` runs before checkout customer/order processing.
+- Store API `rest_request_before_callbacks` gates all methods on checkout route families before the callback can create/update a draft. The same filter applies to dispatched batch subrequests. GET needs a previously set customer billing email and matching proof.
+
+The foundation does not claim a universal veto for `wp_insert_user`, custom APIs, privileged provisioning or order-pay/express checkout. A native Blocks frontend is required before release qualification. Boot failures install denial hooks; mail/storage failures return a generic safe error. Session invalidation follows expiry; no account-wide persistent verification flag is used.
+
+Reference contracts: [WordPress registration errors](https://developer.wordpress.org/reference/hooks/registration_errors/), [REST endpoints](https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/), [WooCommerce checkout API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/checkout). WooCommerce draft timing varies by version; test concrete versions rather than assuming a late checkout hook is sufficient.

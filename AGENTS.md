@@ -1,0 +1,28 @@
+# Zion Email Guard — permanent project instructions
+
+Read this file before every implementation stage. Standalone GPL-2.0-or-later WordPress plugin by Zion3D, https://zion3d.ro. Slug/text domain `zion-email-guard`, namespace `Zion\EmailGuard`, initial version 0.1.0. Tagline: Verify first. Trust by design.
+
+## Architecture and conventions
+
+- PHP >=8.2, strict types, typed properties, final focused services, constructor injection, PSR-4. Use WordPress APIs; no application framework. WordPress coding standards apply, except PSR-4 filenames/classes/namespaces.
+- Modules: Core, Contracts, Database, Security, Verification, RateLimiting, Sessions, Mail, Audit, Settings, Admin, REST, Frontend, Integrations/WordPress, Integrations/WooCommerce, Integrations/Turnstile, Privacy, CLI. Assets, Templates, Languages, Tests and Documentation have dedicated directories.
+- Container owns service wiring; integrations register through IntegrationRegistry and implement Integration. WooCommerce loads conditionally. Optional integrations must never break WordPress alone.
+- Use prefixed custom InnoDB tables, UTC times, prepared SQL, bounded reads/deletions and versioned migrations. Check every security-relevant DB write. Never use transients/cache as security authority. Redis is optional only.
+- Never overwrite unrelated work, modify WP/WooCommerce core, themes or production databases. No production deployment without explicit request.
+
+## Security invariants
+
+- No public account or protected checkout may proceed without an unexpired proof bound to normalized email, anonymous session and purpose. Authenticated users are not exempt. Strict mode gates Store API before callbacks, including GET/PUT/PATCH and batch subrequests.
+- Never persist/log/return plaintext OTP. Plaintext exists transiently only for hashing and mail dispatch. CSPRNG OTP; keyed HMAC with server secret; constant-time comparison; five attempts, ten-minute challenge lifetime. Successful verification consumes challenge atomically.
+- Challenge generations invalidate old challenges/proofs. Lock session row for flow transitions, enforce resend cooldown and persistent IP/email/session limits. Lock proof row when authorizing and consume account-registration proof once. Checkout proofs are scoped and short-lived for Store API retries.
+- Secure, HttpOnly, SameSite=Strict opaque session cookie on HTTPS; hash session tokens; no trust in forwarded IP headers. Production HTTPS required. CSRF token bound to session; reject foreign origins. No email-existence responses.
+- Parameter validation, output escaping, capabilities and nonces on administration; never log raw email/IP, session tokens, proofs or OTPs. Fail closed for protected operations when storage/mail/crypto is unavailable. Do not silently swallow failures or disclose internal exceptions.
+- Privileged administrative provisioning is outside public registration scope. Explicitly document unsupported third-party registration, multisite and accelerated checkout paths. Never claim comprehensive protection without tests.
+
+## Acceptance and delivery
+
+- Run Composer validation, PHP lint, PHPCS WordPress standards, PHPStan, PHPUnit and JS lint. Add meaningful negative/concurrency coverage for security changes. Record exact environments and actual results; CI configuration is not a passing CI run.
+- Test PHP 8.2/8.4/8.5 where available, WP with and without WooCommerce, classic and Blocks checkout, guests/authenticated users, replay/rate limits/CSRF/database failure. Never claim untested compatibility.
+- Update README.md, CHANGELOG.md and docs/IMPLEMENTATION-STATUS.md each stage. Keep docs/ARCHITECTURE.md, THREAT-MODEL.md, ROADMAP.md and COMPATIBILITY.md accurate. Clearly distinguish foundation from production readiness.
+- No paid external service required. Turnstile optional; never treat it as email proof. Preserve data on deactivation/uninstall until an explicit erasure policy exists.
+- Commit only intended source and lockfiles, never vendor/node_modules, secrets or runtime data. User authorized commit and push to origin main for this initial stage.

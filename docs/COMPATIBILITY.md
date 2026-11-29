@@ -1,0 +1,25 @@
+# Compatibility and qualification
+
+Evidence collected on 2026-11-29 from this workspace. Only the concrete environments below have been exercised; neither a minimum historical WordPress/WooCommerce version nor a general supported release range is inferred from API availability. Plugin PHP requirement is 8.2+.
+
+| Environment | Executed evidence |
+| --- | --- |
+| Windows PHP 8.2.17 | PHPUnit: 11 tests / 21 assertions passed |
+| Windows PHP 8.4.14 | PHP lint, PHPCS WordPress, PHPStan level 5, PHPUnit: 11 tests / 21 assertions passed |
+| WSL PHP 8.4.27 | Composer installation and aggregate developer checks |
+| Linux PHP 8.5.13 | PHPUnit: 11 tests / 21 assertions passed |
+| WordPress 7.1.5 without WooCommerce, Linux PHP 8.2.36 / 8.4.28 / 8.5.13, MariaDB 11.4.13 | Activation/schema, health, public registration, OTP state, rate limits, origin/CSRF, mail failure, storage failure, expiry, concurrency, data preservation |
+| WordPress 7.1.5 + WooCommerce 11.3.1, same database/PHP lines | Customer-registration/classic checkout gates, Store API pre-callback filtering, actual rejected GET/POST/PUT checkout dispatch with non-empty cart, no persisted drafts/orders; authenticated rejection |
+
+The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained successfully from their normal download endpoints during testing. PHP Docker tags and MariaDB 11.4 are moving tags; each release must record resolved patch versions and rerun acceptance. The implementation-status document records final run results. CI defines PHP 8.2, 8.4 and 8.5 jobs; no remote CI success is implied by configuration alone.
+
+## Explicit limits
+
+- These are integration/contract tests using WP-CLI and real InnoDB, not complete browser/payment-gateway certification. Test mail is intercepted in memory; no external inbox delivery was tested.
+- Frontend HTTPS/cookie behavior needs real browser and reverse-proxy acceptance; no test site or proxy was published. Origin checks use `home_url()`; TLS termination must expose correct WordPress HTTPS state without trusting arbitrary forwarded headers.
+- Checkout Blocks has a backend gate and standalone verification shortcode, but no native extension or automatic resume. Strict gating may stop initialization until a previously verified billing email is present on the customer. This remains a production blocker.
+- Classic checkout validation and verified customer creation were exercised. A complete paid order, payment callback, refund and guest/authenticated browser checkout matrix was not tested.
+- Store API batch/alternate route encodings, HPOS-specific scenarios, multisite, caching/proxy combinations, MySQL versus MariaDB, historical WP/WooCommerce versions, PHP 8.3 and other third-party registration/checkout integrations have no completed acceptance matrix.
+- Multisite activation is explicitly rejected. Privileged admin/CLI provisioning and direct third-party `wp_insert_user()` are outside public registration adapters. Order-pay, express wallets and subscriptions are unsupported until individually integrated.
+
+No WooCommerce dependency is declared: WordPress must activate without it. Do not add “Tested up to” marketing metadata for versions that have not been exercised.
