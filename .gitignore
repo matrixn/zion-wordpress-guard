@@ -10,6 +10,8 @@
 /wp-config.php
 /wordpress/
 /coverage/
+/test-results/
+/playwright-report/
 *.log
 *.zip
 /.idea/

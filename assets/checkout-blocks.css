@@ -1,0 +1,7 @@
+.zeg-blocks-gate,.zeg-blocks-verification{border:1px solid #d5d9de;border-radius:8px;padding:1.5rem;margin:1rem 0;background:var(--wp--preset--color--base,#fff);color:var(--wp--preset--color--contrast,#202428)}
+.zeg-blocks-verification h2{margin-top:0;font-size:1.3em}
+.zeg-blocks-verification label{display:block;margin:.8rem 0}
+.zeg-blocks-verification input{display:block;box-sizing:border-box;width:100%;padding:.75rem;border:1px solid #747980;border-radius:4px;font:inherit}
+.zeg-blocks-verification button{cursor:pointer;padding:.7rem 1rem;margin:.25rem .5rem .25rem 0;font:inherit}
+.zeg-blocks-verification button:disabled{cursor:wait;opacity:.6}
+.zeg-blocks-verification [role=status]{min-height:1.5em;margin-bottom:0}

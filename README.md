@@ -6,7 +6,7 @@ Standalone WordPress and WooCommerce email ownership verification by [Zion3D](ht
 
 | Property | Value |
 | --- | --- |
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -23,6 +23,7 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 - Secure HttpOnly SameSite=Strict one-hour session cookie; HTTPS required. Same-origin REST requests and session-bound CSRF tokens. No OTP/email/IP plaintext stored in plugin tables.
 - Per-IP, per-email and per-session mail limits plus 60-second resend cooldown. Site mail uses `wp_mail`; no paid service needed. Accepted mail does not mean delivered mail.
 - Public WordPress registration gate, WooCommerce customer-registration gate, classic checkout validation and strict Store API pre-callback gate. Authenticated customers are subject to the same billing-email checks.
+- Native Checkout Blocks integration: a server-side gate stops the Checkout block before its PHP render callback or browser initialization. Verification resumes Checkout through WooCommerce's cart-only customer endpoint and a fresh authorized page render. A native SlotFill and validation-store error require re-verification when the contact email changes or its proof expires.
 - Verification widget, shortcode, administrator-only health/audit screen, retention setting, Site Health, bounded cleanup, privacy-policy suggestion and WP-CLI health/cleanup commands.
 
 ## Staging installation
@@ -32,9 +33,9 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 3. Check **Settings → Zion Email Guard** and **Tools → Site Health**. Arrange reliable WP-Cron execution for retention.
 4. Standard WP and WooCommerce registration forms and classic checkout receive widgets automatically. A standalone page can contain `[zion_email_guard]` or `[zion_email_guard purpose="checkout"]`.
 5. Verify the same address you submit in the registration/billing form. Verification is scoped to this browser session and purpose; changing email requires a new verification.
-6. For Checkout Blocks, place the checkout-purpose shortcode in a **Shortcode block before the Checkout block**, or on a preceding verification page. A native Blocks extension and automatic checkout resumption are not implemented. Strict gating can interrupt Blocks initialization until its customer billing email matches an active proof. This UX is a production blocker.
+6. Checkout Blocks automatically displays the verification gate. No shortcode, page edit or theme change is required. Verify the billing email to open the native checkout. Changing the contact email requires another code; verification resumes through a fresh page load. Existing completed-order thank-you pages are not gated.
 
-Do not place verification routes behind a response cache. PHP strings are translated; JavaScript status localization is pending. Do not enable mail-content/debug logging: mail delivery necessarily contains the transient plaintext code.
+Exclude checkout and verification routes from full-page/edge response caches. The plugin marks checkout as non-cacheable, but an upstream cache serving pages before WordPress runs must also be configured correctly. Native Blocks strings use WordPress translation APIs; the older classic widget's JavaScript localization is pending. Do not enable mail-content/debug logging: mail delivery necessarily contains the transient plaintext code.
 
 ## Developer checks
 
@@ -45,18 +46,21 @@ composer check
 npm ci
 npm run lint
 bash tests/environment/run.sh
+bash tests/environment/browser.sh
+npx playwright install chromium
+npx playwright test
 ```
 
-The Docker test project is named `zeg-foundation-tests`, uses an isolated MariaDB database and no published ports. Test credentials are public disposable fixtures. Tests refuse to run unless the site URL is `https://zeg.test`. Run it in a fresh environment; remove its own data with `docker compose -f tests/environment/compose.yml down -v` after testing. It never connects to production. See [contributing](CONTRIBUTING.md).
+The Docker test project is named `zeg-foundation-tests` and uses isolated MariaDB/WordPress volumes. The base profile publishes no ports; the browser profile binds HTTPS only to localhost:9443. Test credentials are public disposable fixtures. Integration tests require `https://zeg.test`; browser fixtures require the explicitly configured local HTTPS test site. Run in a fresh environment; remove only its own data with `docker compose -f tests/environment/compose.yml --profile browser down -v` after testing. It never connects to production. See [contributing](CONTRIBUTING.md).
 
 WP-CLI: `wp zion-email-guard health` and `wp zion-email-guard cleanup`.
 
-Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.1.0.zip`. This package uses the built-in PSR-4 loader and excludes tests, vendor, node_modules and Git metadata. Version 0.1.0 remains for staging evaluation.
+Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.2.0.zip`. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. The browser test environment binds HTTPS only on localhost:9443 with a test certificate; its known synthetic OTP is installed as a keyed hash by a CLI-only fixture, never returned by a product endpoint or persisted as plaintext.
 
 ## Scope and limits
 
 Administrative user provisioning, direct third-party `wp_insert_user()` calls, custom registration APIs, social login, multisite, order-pay, express wallets and subscription renewals require explicit adapters and acceptance tests. No universal low-level pre-insert WordPress veto is claimed. Default privileged WordPress REST user creation retains WordPress capability checks. Checkout proofs are reusable for 15 minutes to support checkout retries; registration proofs are consumed once. There is no permanent verified flag on user accounts.
 
-Turnstile is a documented optional extension boundary, not an implemented integration. Advanced audit search/export, privacy exporter/eraser, real mail delivery tests, native Blocks UI and a broad compatibility matrix are future stages. Deactivation stops cleanup and preserves records; uninstall deliberately preserves data until an explicit erasure workflow exists.
+Turnstile is a documented optional extension boundary, not an implemented integration. Advanced audit search/export, privacy exporter/eraser, real mail delivery tests and a broad compatibility/payment matrix are future stages. The native integration uses WooCommerce's documented experimental OrderMeta SlotFill and must be requalified if WooCommerce changes that API. Deactivation stops cleanup and preserves records; uninstall deliberately preserves data until an explicit erasure workflow exists.
 
 See [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT-MODEL.md), [roadmap](docs/ROADMAP.md), [security policy](SECURITY.md) and [changelog](CHANGELOG.md).

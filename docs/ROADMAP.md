@@ -10,7 +10,7 @@
 
 ## Before production qualification
 
-- [ ] Native Checkout Blocks extension: verify billing email before draft creation, initialize safely, resume checkout, respond to billing/email/cart changes.
+- [x] Native Checkout Blocks gate, verification UI, cart-only resumption and email/expiry validation (0.2.0).
 - [ ] Exhaustive real browser tests of guest/authenticated classic/Blocks and actual account/order counts on supported versions.
 - [ ] Multiple-worker races, deadlocks, database outage/recovery and retention backlog benchmarks.
 - [ ] Explicit adapters or safe rejection for third-party registration, social auth, order-pay, express wallets, renewals and API paths.

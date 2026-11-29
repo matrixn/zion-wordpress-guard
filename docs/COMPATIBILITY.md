@@ -1,6 +1,6 @@
 # Compatibility and qualification
 
-Evidence collected on 2026-11-29 from this workspace. Only the concrete environments below have been exercised; neither a minimum historical WordPress/WooCommerce version nor a general supported release range is inferred from API availability. Plugin PHP requirement is 8.2+.
+Evidence collected on 2026-11-29 and 2026-11-30 from this workspace. Only the concrete environments below have been exercised; neither a minimum historical WordPress/WooCommerce version nor a general supported release range is inferred from API availability. Plugin PHP requirement is 8.2+.
 
 | Environment | Executed evidence |
 | --- | --- |
@@ -15,9 +15,9 @@ The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained succe
 
 ## Explicit limits
 
-- These are integration/contract tests using WP-CLI and real InnoDB, not complete browser/payment-gateway certification. Test mail is intercepted in memory; no external inbox delivery was tested.
-- Frontend HTTPS/cookie behavior needs real browser and reverse-proxy acceptance; no test site or proxy was published. Origin checks use `home_url()`; TLS termination must expose correct WordPress HTTPS state without trusting arbitrary forwarded headers.
-- Checkout Blocks has a backend gate and standalone verification shortcode, but no native extension or automatic resume. Strict gating may stop initialization until a previously verified billing email is present on the customer. This remains a production blocker.
+- Integration tests use WP-CLI and real InnoDB. Chromium HTTPS tests additionally cover guest/authenticated native Blocks verification, resumption, email changes, expiry, secure cookie flags and unchanged order counts. This is not complete payment-gateway certification. Mail is intercepted in tests; browser OTP fixtures are installed as hashes via CLI, never exposed by a product endpoint.
+- Frontend HTTPS/cookie behavior was exercised with Chromium 159.0.8154.6 through a localhost-only Caddy proxy and test TLS certificate. Production CDN/proxy combinations remain unqualified. Origin checks use `home_url()`; TLS termination must expose correct WordPress HTTPS state without trusting arbitrary forwarded headers.
+- Checkout Blocks has a native pre-render gate, OrderMeta SlotFill and validation-store integration with automatic cart-only resumption. Tested on WooCommerce 11.3.1. Its ExperimentalOrderMeta API is version-sensitive and must be requalified after changes.
 - Classic checkout validation and verified customer creation were exercised. A complete paid order, payment callback, refund and guest/authenticated browser checkout matrix was not tested.
 - Store API batch/alternate route encodings, HPOS-specific scenarios, multisite, caching/proxy combinations, MySQL versus MariaDB, historical WP/WooCommerce versions, PHP 8.3 and other third-party registration/checkout integrations have no completed acceptance matrix.
 - Multisite activation is explicitly rejected. Privileged admin/CLI provisioning and direct third-party `wp_insert_user()` are outside public registration adapters. Order-pay, express wallets and subscriptions are unsupported until individually integrated.

@@ -22,7 +22,7 @@ final class Controller implements Integration {
 	}
 
 	public function routes(): void {
-		foreach ( array( 'session', 'challenge', 'verify' ) as $action ) {
+		foreach ( array( 'session', 'challenge', 'verify', 'status' ) as $action ) {
 			register_rest_route(
 				'zion-email-guard/v1',
 				'/' . $action,
@@ -63,12 +63,17 @@ final class Controller implements Integration {
 				if ( ! is_array( $params ) || strlen( $request->get_body() ) > 2048 ) {
 					return ErrorHandler::error();
 				}
-				foreach ( ( 'challenge' === $action ? array( 'email', 'purpose' ) : array( 'flow', 'otp' ) ) as $key ) {
+				foreach ( ( in_array( $action, array( 'challenge', 'status' ), true ) ? array( 'email', 'purpose' ) : array( 'flow', 'otp' ) ) as $key ) {
 					if ( ! isset( $params[ $key ] ) || ! is_string( $params[ $key ] ) || strlen( $params[ $key ] ) > 254 ) {
 						return ErrorHandler::error();
 					}
 				}
-				if ( 'challenge' === $action ) {
+				if ( 'status' === $action ) {
+					if ( ! $this->limiter->allow( 'status:' . $this->sessions->current(), 120, 600 ) ) {
+						return ErrorHandler::error();
+					}
+					$data = array( 'verified' => $this->verification->authorize( $params['email'], $params['purpose'] ) );
+				} elseif ( 'challenge' === $action ) {
 					$data = array( 'flow' => $this->verification->issue( $params['email'], $params['purpose'], $ip ) );
 				} else {
 					if ( ! $this->verification->verify( $params['flow'], $params['otp'] ) ) {

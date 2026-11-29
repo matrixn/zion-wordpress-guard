@@ -1,0 +1,41 @@
+<?php
+/** CLI-only fixtures. Never an HTTP endpoint and never shipped. */
+declare(strict_types=1);
+if ( ! defined( 'WP_CLI' ) || ! WP_CLI || home_url() !== 'https://localhost:9443' || ! defined( 'ZEG_BROWSER_TESTS' ) ) {
+	throw new RuntimeException( 'Isolated browser site only.' ); }
+global $wpdb;
+$operation = getenv( 'ZEG_TEST_OPERATION' );
+if ( 'info' === $operation ) {
+	WP_CLI::line(
+		(string) wp_json_encode(
+			array(
+				'product'  => (int) get_option( 'zeg_test_product' ),
+				'checkout' => (int) get_option( 'zeg_test_checkout' ),
+			)
+		)
+	);
+} elseif ( 'count' === $operation ) {
+	WP_CLI::line(
+		(string) wc_get_orders(
+			array(
+				'limit'    => 1,
+				'paginate' => true,
+			)
+		)->total
+	);
+} elseif ( 'seed' === $operation ) {
+	$flow_id = getenv( 'ZEG_TEST_FLOW' );
+	if ( ! is_string( $flow_id ) || ! preg_match( '/^[a-f0-9]{64}$/D', $flow_id ) ) {
+		throw new RuntimeException( 'Invalid fixture flow.' ); }
+	$flows      = $wpdb->prefix . 'zeg_flows';
+	$challenges = $wpdb->prefix . 'zeg_challenges';
+	$generation = (int) $wpdb->get_var( $wpdb->prepare( "SELECT generation FROM `$flows` WHERE id=%s", $flow_id ) );
+	$crypto     = new Zion\EmailGuard\Security\Crypto( wp_salt( 'auth' ) );
+	// Known synthetic fixture only: database still stores exclusively a keyed hash.
+	$hash = $crypto->digest( 'otp:' . $flow_id . ':' . $generation, '123456' );
+	if ( 1 !== $wpdb->query( $wpdb->prepare( "UPDATE `$challenges` SET otp_hash=%s WHERE flow_id=%s AND generation=%d AND consumed=0", $hash, $flow_id, $generation ) ) ) {
+		throw new RuntimeException( 'Fixture challenge not found.' ); }
+} elseif ( 'expire' === $operation ) {
+	$table = $wpdb->prefix . 'zeg_proofs';
+	$wpdb->query( "UPDATE `$table` SET expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND)" );
+}

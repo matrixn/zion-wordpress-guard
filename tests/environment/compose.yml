@@ -12,8 +12,8 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
-    tmpfs:
-      - /var/lib/mysql
+    volumes:
+      - db:/var/lib/mysql
   cli:
     image: wordpress:cli-php${ZEG_PHP_VERSION:-8.2}
     user: "0:0"
@@ -31,5 +31,25 @@ services:
     volumes:
       - wp:/var/www/html
       - ../..:/var/www/html/wp-content/plugins/zion-email-guard:ro
+  web:
+    image: wordpress:php${ZEG_PHP_VERSION:-8.2}-apache
+    profiles: [browser]
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - wp:/var/www/html
+      - ../..:/var/www/html/wp-content/plugins/zion-email-guard:ro
+      - ../Browser/fixtures/mu-plugin.php:/var/www/html/wp-content/mu-plugins/zeg-tests.php:ro
+      - ./htaccess:/var/www/html/.htaccess:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/zeg-tests.ini:ro
+  tls:
+    image: caddy:2-alpine
+    profiles: [browser]
+    ports: ["127.0.0.1:9443:443"]
+    depends_on: [web]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
 volumes:
   wp:
+  db:

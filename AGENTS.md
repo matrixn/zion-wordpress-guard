@@ -13,6 +13,7 @@ Read this file before every implementation stage. Standalone GPL-2.0-or-later Wo
 ## Security invariants
 
 - No public account or protected checkout may proceed without an unexpired proof bound to normalized email, anonymous session and purpose. Authenticated users are not exempt. Strict mode gates Store API before callbacks, including GET/PUT/PATCH and batch subrequests.
+- Native Checkout Blocks must be gated before PHP rendering and browser hydration. Apply the final pre-render decision after core filters, preserve native validation on email changes/expiry and keep the backend authoritative. Do not require theme edits or manually placed shortcodes for native Checkout.
 - Never persist/log/return plaintext OTP. Plaintext exists transiently only for hashing and mail dispatch. CSPRNG OTP; keyed HMAC with server secret; constant-time comparison; five attempts, ten-minute challenge lifetime. Successful verification consumes challenge atomically.
 - Challenge generations invalidate old challenges/proofs. Lock session row for flow transitions, enforce resend cooldown and persistent IP/email/session limits. Lock proof row when authorizing and consume account-registration proof once. Checkout proofs are scoped and short-lived for Store API retries.
 - Secure, HttpOnly, SameSite=Strict opaque session cookie on HTTPS; hash session tokens; no trust in forwarded IP headers. Production HTTPS required. CSRF token bound to session; reject foreign origins. No email-existence responses.

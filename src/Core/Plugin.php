@@ -12,6 +12,7 @@ use Zion\EmailGuard\Database\Connection;
 use Zion\EmailGuard\Database\Migrations;
 use Zion\EmailGuard\Frontend\Widget;
 use Zion\EmailGuard\Integrations\WooCommerce\Checkout;
+use Zion\EmailGuard\Integrations\WooCommerce\BlocksGate;
 use Zion\EmailGuard\Integrations\WordPress\Registration;
 use Zion\EmailGuard\Mail\Mailer;
 use Zion\EmailGuard\Privacy\Retention;
@@ -52,7 +53,7 @@ final class Plugin {
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )
 			);
 			if ( class_exists( 'WooCommerce' ) ) {
-				$registry->register( new Checkout( $c->get( Guard::class ) ) );
+				$registry->register( new Checkout( $c->get( Guard::class ) ), new BlocksGate( $c->get( Guard::class ) ) );
 			}
 		} catch ( Throwable $error ) {
 			ErrorHandler::report( $error );
@@ -88,6 +89,16 @@ final class Plugin {
 			static function (): void {
 				echo '<div class="notice notice-error"><p>' . esc_html__( 'Zion Email Guard storage is unavailable. Protected registration and checkout are blocked.', 'zion-email-guard' ) . '</p></div>';
 			}
+		);
+		add_filter(
+			'pre_render_block',
+			static function ( ?string $content, array $block ): ?string {
+				return 'woocommerce/checkout' === ( $block['blockName'] ?? '' ) && ! is_admin()
+				? '<p>' . esc_html__( 'Email verification is temporarily unavailable. Please try again later.', 'zion-email-guard' ) . '</p>'
+				: $content;
+			},
+			PHP_INT_MAX,
+			2
 		);
 	}
 }

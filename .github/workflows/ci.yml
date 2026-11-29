@@ -41,3 +41,18 @@ jobs:
       - run: bash tests/environment/run.sh
       - if: always()
         run: docker compose -f tests/environment/compose.yml down -v
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: bash tests/environment/run.sh
+      - run: bash tests/environment/browser.sh
+      - run: npx playwright test
+      - if: always()
+        run: docker compose -f tests/environment/compose.yml --profile browser down -v

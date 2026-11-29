@@ -1,36 +1,29 @@
-# Implementation status — 0.1.0
+# Implementation status — 0.2.0
 
-Date: 2026-11-29. Status: working foundation; **not yet qualified for production**.
+Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 
-## Delivered files and behavior
+## Delivered behavior
 
-- `zion-email-guard.php`, `src/Core/*`, `src/Contracts/*`: standalone PSR-4 bootstrap, DI container, registry, lifecycle, generic safe errors and health checks.
-- `src/Database/*`: version-1 migrations, advisory migration lock, seven InnoDB tables, checked SQL and transaction wrapper.
-- `src/Security/*`, `src/Verification/*`, `src/Sessions/*`, `src/RateLimiting/*`: keyed hashing, anonymous secure cookie sessions, origin policy, OTP generations/attempts, proofs and persistent limits.
-- `src/Mail/*`, `src/Audit/*`: WordPress mail transport contract, acceptance/failure attempts, allowlisted redacted events.
-- `src/Integrations/WordPress/*`, `src/Integrations/WooCommerce/*`: public native registration/customer creation gates, classic checkout validation, strict pre-callback Store API gate. WooCommerce is optional.
-- `src/REST/*`, `src/Frontend/*`, `templates/*`, `assets/*`: HTTPS same-origin/CSRF verification API and accessible basic verification widget/shortcodes.
-- `src/Admin/*`, `src/Settings/*`, `src/Privacy/*`, `src/CLI/*`: capability-protected health/audit, bounded retention setting/cleanup, privacy-policy content, Site Health and CLI.
-- `AGENTS.md`, project policy/documents, `.gitignore`, `.gitattributes`, Composer/npm tooling and lockfiles, `.github/workflows/ci.yml`, unit and disposable database integration tests, release ZIP builder.
-- Turnstile and translation catalog work are explicitly documented extension boundaries; no placeholder claims of implemented protection.
+- The 0.1.0 foundation remains: PSR-4/DI/bootstrap, seven InnoDB persistence models, versioned schema, keyed OTP hashing, anonymous secure sessions, scoped proofs, persistent limits, mail attempt tracking, redacted audit, admin health/settings, privacy retention and CLI.
+- `BlocksGate.php` prevents the Checkout block's PHP render callback and inner-block initialization until its current WooCommerce billing email has an active session-bound checkout proof. It runs at the end of `pre_render_block` because earlier short-circuits can be replaced by core pre-render filters.
+- `BlocksIntegration.php` uses WooCommerce's native integration registry, OrderMeta SlotFill and validation store. `checkout-blocks.js`/CSS provide localized React verification, cooldown, email-change handling, proof rechecks and cart-only checkout resumption. No theme or checkout-page edits are needed.
+- `/status` is a CSRF-protected, payload-bounded, persistently rate-limited proof check. The server still authorizes every protected Store API request; UI state never grants authority.
+- Checkout is marked non-cacheable. Bootstrap failures also prevent native block rendering. Completed-order thank-you pages are preserved.
+- The versioned ZIP excludes all development dependencies and test fixtures. CI includes quality, database integration and HTTPS browser jobs. WooCommerce stubs strengthen static analysis of the optional integration.
 
-## Verification evidence
+## Executed verification
 
-Developer checks: Composer validation, PHP syntax checks, WordPress PHPCS, PHPStan level 5, PHPUnit and ESLint. PHPUnit passes 11 tests / 21 assertions on PHP 8.2.17, 8.4.14 and 8.5.13. npm dependency audit reported zero vulnerabilities at installation; this is not a source security audit.
+- Composer validation, PHP syntax checks, WordPress PHPCS, PHPStan level 5 and ESLint. PHPUnit: 11 tests / 21 assertions on local PHP 8.2.17 and 8.4.14; the foundation also passed PHP 8.5.13 and remains in the CI matrix.
+- Database suites on Linux PHP 8.2.36, 8.4.28 and 8.5.13: 46 WordPress assertions, 29 WooCommerce assertions and 11 new Blocks assertions per version, using WP 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13.
+- These cover actual account registration denial/success, OTP replay/exhaustion, email/session/purpose binding, generation replacement, expiry, persistent limits, origin/CSRF, mail failure, missing security table, lifecycle preservation and two-process OTP/proof contention.
+- Real Store API GET/POST/PUT requests against a non-empty cart return the plugin's 403 and leave order counts unchanged for unverified emails, including authenticated customers.
+- Chromium 159.0.8154.6 through Caddy HTTPS on localhost:9443: **2 browser tests passed** (guest and authenticated). Each proves there is no Checkout DOM or Checkout API initialization before verification, then verifies OTP, resumes native Checkout, checks secure/HttpOnly/SameSite cookie flags, changes the native contact email, checks WooCommerce validation, expires the server proof and confirms a reload cannot initialize Checkout. Order counts remain unchanged throughout.
+- Browser mail is intercepted in an isolated fixture. A known synthetic code is installed exclusively as a keyed challenge hash by a CLI-only test helper; the plugin has no OTP-disclosure/debug endpoint. No real mail, payment or public test site is used. Remote CI success is not inferred from local results.
 
-Final database suites: **46 WordPress assertions and 29 WooCommerce assertions per PHP version**, using Linux PHP 8.2.36, 8.4.28 and 8.5.13, WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13. `composer check` also passed under WSL PHP 8.4.27. PHPCS completed with zero errors/warnings; PHPStan reported no errors. ESLint uses the installed 10.x toolchain on Node 24.22.1. The versioned ZIP is generated locally under `build/` and excluded from Git.
+## Deployment and limits
 
-Real isolated database tests exercise native WordPress registration denial/success, customer-creation denial/success, OTP failure/replay/exhaustion, email/purpose/session binding, generation replacement, proof expiry, persistent limits, origin/CSRF checks, mail failure, missing-table failure, lifecycle preservation and InnoDB schema idempotency. Two independent PHP workers contend on the same correct OTP and registration proof; exactly one succeeds in each case.
+The user explicitly authorized browser deployment to the existing zion3d.ro administrator session on 2026-11-30. Version 0.2.0 was uploaded and activated; the admin health screen showed OK for PHP, HTTPS, schema, cron and all seven tables. See [deployment log](DEPLOYMENT-2026-11-30.md) for the observed UI results and uploaded archive checksum. Only plugin installation/activation and the plugin's managed schema/cron changed; core, themes, payment settings and existing orders were preserved. No production OTP email, payment or order was tested.
 
-WooCommerce tests exercise classic and Store API gates with guests and authenticated users. Actual Store API GET/POST/PUT requests against a non-empty cart return the plugin's 403 before callbacks and leave order counts unchanged. Hook contracts for PATCH and verified checkout proofs are covered. No real payment or browser checkout is claimed.
+Remaining qualification: paid orders/payment callbacks/refunds, broad batch/HPOS/historical-version coverage, third-party registration/express/order-pay/subscription adapters, CDN/proxy combinations, stress/deadlock/migration recovery, real mail delivery, advanced audit/privacy export/erasure, translations and independent review. Multisite remains unsupported; the native SlotFill uses an explicitly experimental WooCommerce API.
 
-See COMPATIBILITY.md for exact environments and remaining qualification limits. The isolated Docker project has no published ports and uses synthetic data/test-only credentials. Production, WordPress core, WooCommerce core and active themes were not modified. Remote CI results must be checked independently after push.
-
-## Remaining production blockers
-
-1. Native Checkout Blocks UI and safe initialization/resumption, complete browser checkout/payment tests and broad route/batch/HPOS acceptance.
-2. Third-party account-creation/checkout adapters or explicit route rejection, plus multisite and privileged provisioning policy.
-3. Sustained multi-worker/load/deadlock tests, migration recovery, real HTTPS/cookie/cache/proxy and mail-delivery qualification.
-4. Advanced audit operations, privacy exporter/eraser, complete translations, uninstall erasure and independent security review.
-
-Strict checkout is mandatory in this version. Existing users receive no exemption. Checkout proofs expire after 15 minutes and support retries; account-registration proofs are single-use. Deactivation preserves security data. No deployment was performed.
+Strict checkout is mandatory. Authenticated users receive no exemption. Checkout proofs are reusable for 15 minutes; registration proofs are single-use. Deactivation preserves security data. Tests use named disposable Docker projects and synthetic data; the browser profile publishes only a loopback HTTPS port.
