@@ -2,6 +2,16 @@
 
 Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 
+## Latest: public API and security stage
+
+The requested version remains **0.3.0**. Schema v3 adds the ninth table (hashed public selectors) and cumulative flow failure/resend/cancel state. [PUBLIC-API.md](PUBLIC-API.md) specifies all endpoints, strict schemas, structured errors/no-store headers, session isolation, atomic multi-dimensional quotas, explicit trusted proxies, local domain/IDN/DNS screening and optional Turnstile. Settings and Site Health cover operational prerequisites; stored provider secrets are encrypted and excluded from public output. New asset revision and package suffix distinguish this stage from the previous 0.3.0 inline package.
+
+Final database matrix: **235 assertions per PHP version** (46 WordPress, 3 migration, 115 public API/security, 29 WooCommerce, 13 Blocks, 29 diagnostics), PHP 8.2.36/8.4.28/8.5.13, WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13. Four independent connections contend behind barriers for counters, distinct members and token claims; existing OTP/proof contention remains covered. The API tests execute before WooCommerce installation.
+
+PHPUnit: **15 tests / 37 assertions** on PHP 8.2.17, 8.4.14 and 8.5.13, plus the WSL PHP 8.4.27 aggregate check. Composer strict validation, PHP lint, PHPCS, PHPStan level 5 and ESLint passed. Six HTTPS browser tests passed (API transport/cookies/cache/routing, guest/native, authenticated/native, classic, report access, Romanian modal), plus two controlled Turnstile browser tests. Plain rest_route transport was separately rechecked. Fake SDK/Siteverify fixtures test integration without real CAPTCHA, email or provider credentials.
+
+This API stage is **not deployed to production**. Earlier live results below refer to their exact historical packages. Live Cloudflare account/CSP configuration, production DNS outage handling, sustained load and broader gateway/version matrices remain unqualified. No remote CI pass is inferred from local checks. The installable artifact is `build/zion-email-guard-0.3.0-public-api.zip`.
+
 ## Delivered behavior
 
 - The 0.1.0 foundation remains: PSR-4/DI/bootstrap, seven InnoDB persistence models, versioned schema, keyed OTP hashing, anonymous secure sessions, scoped proofs, persistent limits, mail attempt tracking, redacted audit, admin health/settings, privacy retention and CLI.
@@ -12,7 +22,7 @@ Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integrat
 - The versioned ZIP excludes all development dependencies and test fixtures. CI includes quality, database integration and HTTPS browser jobs. WooCommerce stubs strengthen static analysis of the optional integration.
 - Version 0.2.1 preserves pending-code instructions and explicit errors across background proof polling while continuing to update validation. The new regression fails against 0.2.0 and passes against the correction.
 
-## Executed verification
+## Earlier executed verification
 
 - Composer validation, PHP syntax checks, WordPress PHPCS, PHPStan level 5 and ESLint. PHPUnit: 11 tests / 21 assertions on local PHP 8.2.17 and 8.4.14; the foundation also passed PHP 8.5.13 and remains in the CI matrix.
 - Database suites on Linux PHP 8.2.36, 8.4.28 and 8.5.13: 46 WordPress assertions, 29 WooCommerce assertions and 13 Blocks assertions per version (88 total), using WP 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13.

@@ -17,7 +17,7 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
-          extensions: dom, mbstring, mysqli, zip
+          extensions: dom, mbstring, mysqli, zip, intl, openssl
           tools: composer:v2
       - uses: actions/setup-node@v4
         with:

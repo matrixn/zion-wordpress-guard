@@ -23,7 +23,7 @@ final class Widget implements Integration {
 	public function shortcode( array|string $attributes = array() ): string {
 		$attributes = shortcode_atts( array( 'purpose' => 'registration' ), $attributes );
 		$purpose    = 'checkout' === $attributes['purpose'] ? 'checkout' : 'registration';
-		wp_enqueue_script( 'zion-email-guard', plugins_url( 'assets/verification.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION, true );
+		wp_enqueue_script( 'zion-email-guard', plugins_url( 'assets/verification.js', ZION_EMAIL_GUARD_FILE ), array( 'zeg-verification-client' ), ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		$endpoint = rest_url( 'zion-email-guard/v1/' );
 		ob_start();
 		require dirname( __DIR__, 2 ) . '/templates/verification.php';

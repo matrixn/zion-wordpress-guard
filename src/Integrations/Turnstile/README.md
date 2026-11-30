@@ -1,3 +1,3 @@
 # Optional Turnstile integration
 
-Reserved extension boundary. Not enabled or implemented in 0.1.0. Email verification never depends on a paid provider; Turnstile must supplement, never replace, persistent limits and email ownership verification.
+Implemented in the 0.3.0 public API stage and disabled by default. Configure keys, contexts and policy through Settings → Zion — Verification security. Secrets are encrypted at rest or supplied through ZEG_TURNSTILE_SECRET. Siteverify validates hostname, action and time; a local atomic keyed claim prevents replay. Required failures/outages fail closed; email proof and rate limits remain mandatory. The browser loads Cloudflare only after enabled server policy requires it. See docs/PUBLIC-API.md for privacy, provider limits and qualification. Tests use fake provider responses/SDK; a live Cloudflare account is not certified.

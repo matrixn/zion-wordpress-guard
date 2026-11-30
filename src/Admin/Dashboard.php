@@ -50,15 +50,17 @@ final class Dashboard implements Integration {
 	}
 
 	public function health_result(): array {
-		$ok = ! in_array( false, $this->health->inspect(), true );
+		$warnings = $this->health->warnings();
+		$critical = in_array( false, $this->health->inspect(), true );
+		$ok       = ! $critical && ! $warnings;
 		return array(
 			'label'       => 'Zion Email Guard',
-			'status'      => $ok ? 'good' : 'critical',
+			'status'      => $critical ? 'critical' : ( $warnings ? 'recommended' : 'good' ),
 			'badge'       => array(
 				'label' => 'Security',
 				'color' => 'blue',
 			),
-			'description' => '<p>' . esc_html( $ok ? __( 'Security storage and prerequisites are available.', 'zion-email-guard' ) : __( 'Check HTTPS, schema, storage engine and scheduled cleanup.', 'zion-email-guard' ) ) . '</p>',
+			'description' => '<p>' . esc_html( $ok ? __( 'Security storage and prerequisites are available.', 'zion-email-guard' ) : __( 'Check HTTPS, schema, storage engine and scheduled cleanup.', 'zion-email-guard' ) ) . '</p><p>' . esc_html( implode( ' ', $warnings ) ) . '</p>',
 			'actions'     => '',
 			'test'        => 'zeg_health',
 		);
@@ -74,6 +76,9 @@ final class Dashboard implements Integration {
 		echo '<div class="wrap"><h1>Zion Email Guard</h1><p>Verify first. Trust by design.</p><p>' . esc_html__( 'Version 0.3.0 — strict checkout verification is mandatory. Qualify payment and third-party integrations before enabling them.', 'zion-email-guard' ) . '</p><h2>' . esc_html__( 'Health', 'zion-email-guard' ) . '</h2><ul>';
 		foreach ( $this->health->inspect() as $name => $ok ) {
 			echo '<li>' . esc_html( $name ) . ': ' . esc_html( $ok ? 'OK' : 'FAIL' ) . '</li>';
+		}
+		foreach ( $this->health->warnings() as $warning ) {
+			echo '<li>' . esc_html( $warning ) . '</li>';
 		}
 		echo '</ul><form method="post" action="options.php">';
 		settings_fields( 'zeg_settings' );

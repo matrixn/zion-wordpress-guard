@@ -12,6 +12,8 @@ Verify first. Trust by design. Standalone email ownership verification by Zion3D
 
 Foundation release for staging evaluation. Verifies email ownership before integrated public registration and WooCommerce checkout paths using hashed one-time codes, persistent database rate limits, anonymous sessions and scoped proofs. No paid service is required.
 
+Public API v1 supports session bootstrap, verification requests, OTP verification, resend, status, email changes and cancellation. Session-bound CSRF protection, atomic recipient/IP/session/site budgets, explicit trusted proxies and optional local domain/DNS screening protect these actions. Optional Cloudflare Turnstile is disabled by default and never replaces email verification. See docs/PUBLIC-API.md for configuration and the exact API contract.
+
 HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks is gated before PHP rendering and browser initialization, with a native verification interface and automatic resumption. Broad payment/production acceptance remains pending. See README.md and docs/COMPATIBILITY.md for actual tested environments and unsupported channels. Do not assume coverage of third-party registration or accelerated checkout APIs.
 
 == Installation ==
@@ -23,6 +25,9 @@ HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks i
 == Changelog ==
 
 = 0.3.0 =
+* Public API with strict schemas, no-store responses, opaque session-bound selectors, cumulative attempt limits and concurrent abuse-prevention tests.
+* Security settings, trusted proxy validation, domain/IDN/DNS screening and optional server-validated Turnstile with encrypted secrets.
+* Schema v3; this API stage is packaged separately and has not been deployed to production.
 * Inline email confirmation and accessible OTP modal, positive field feedback and disabled order submission until verification.
 * Pseudonymous cart/checkout session report with email-entry and inactivity milestones, retention and collection control.
 * Schema v2, Romanian checkout copy, browser and database acceptance tests.

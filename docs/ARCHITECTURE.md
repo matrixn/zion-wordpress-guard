@@ -4,22 +4,23 @@
 
 `zion-email-guard.php` guards direct access, defines version metadata, loads PSR-4 classes and registers lifecycle hooks. `Core/Plugin` composes services in a lazy `Container`; `IntegrationRegistry` registers `Contracts/Integration` implementations. WordPress alone is supported structurally; WooCommerce hooks are installed only when its class exists. No framework or external service is required.
 
-Core owns lifecycle, health and safe error responses. Database owns checked queries, transactions and migrations. Security owns domain-separated HMAC and the fail-closed guard. Verification owns email normalization, challenge state and proofs. Sessions, RateLimiting, Mail and Audit provide focused infrastructure. REST validates origin, CSRF and payload types. Frontend/Templates/Assets render the widget. Settings/Admin own capability-protected options and bounded audit display. Privacy owns retention/policy content. CLI exposes operational commands. Turnstile and Languages document incomplete extension work.
+Core owns lifecycle, health and safe error responses. Database owns checked queries, transactions and migrations. Security owns domain-separated HMAC and the fail-closed guard. Verification owns email normalization, challenge state and proofs. Sessions, RateLimiting, Mail and Audit provide focused infrastructure. REST validates origin, CSRF and payload types. Frontend/Templates/Assets render the widget. Settings/Admin own capability-protected options and bounded audit display. Privacy owns retention/policy content. CLI exposes operational commands. Turnstile provides optional provider validation; Languages documents remaining translation work.
 
-## Data model (schema version 2)
+## Data model (schema version 3)
 
-All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The migration obtains a per-prefix advisory lock, creates tables, verifies InnoDB and records the schema version only after successful completion. DDL is resumable, not transactional. The additive v2 migration creates the diagnostics table while preserving v1 security data; its upgrade path is tested. Future structural changes require explicit versioned SQL, rather than editing a CREATE IF NOT EXISTS definition for an existing table.
+All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The migration obtains a per-prefix advisory lock, verifies engines and records its version only after successful completion. DDL is resumable, not transactional. V2 adds diagnostics; v3 adds public selector storage and explicit flow-column ALTERs. Existing challenge history backfills cumulative failures/resends in 500-flow batches; a retry while the version is incomplete resumes this work. Future structural changes require explicit migration SQL, rather than editing CREATE IF NOT EXISTS for an existing table.
 
 | Table | Identity and responsibility |
 | --- | --- |
 | sessions | HMAC token key, one-hour expiry, no raw cookie token |
-| flows | Random ID, session/email hashes, purpose, current generation, expiry |
+| flows | Internal ID, session/email hashes, purpose/generation/expiry, cumulative failed attempts, resend count, cancellation |
 | challenges | Composite flow/generation key, HMAC OTP, attempts, pending/consumed state, expiry |
 | proofs | Flow key, session/email/purpose binding, expiry, consumed state |
 | deliveries | Attempt ID, flow ID, pending/accepted/failed, timestamp; no address/body |
 | audit | Allowlisted event, pseudonymous subject hash, UTC timestamp |
 | limits | HMAC bucket key, atomic hit count, expiry |
 | journeys | Hashed verification session, first-touch cart/checkout/email-entry/mail/verification/submission times, indexed last activity; diagnostics only |
+| handles | Keyed hash of random public selector, internal flow binding, session/generation and indexed expiry; never an authorization credential |
 
 Binding indexes support proof/flow lookups. Expiry/created indexes support bounded hourly deletion (500 rows/table/run); heavy sites must schedule additional cleanup. No foreign keys: records expire independently; IDs do not authorize anything on their own. Audit/dashboard reads are capped at 50 records. No raw email is persisted, so mail retries require a new request supplying the address.
 
@@ -54,6 +55,14 @@ Checkout responses have no-cache headers and `DONOTCACHEPAGE`; edge caches must 
 In 0.2.1, action feedback belongs to the current email address and remains visible while background status checks refresh validation. Email edits reset that feedback. Neither pending-code text nor a preserved verification error can grant proof validity; the server response still controls the validation state.
 
 Reference contracts: [WordPress registration errors](https://developer.wordpress.org/reference/hooks/registration_errors/), [REST endpoints](https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/), [WooCommerce checkout API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/checkout). WooCommerce draft timing varies by version; test concrete versions rather than assuming a late checkout hook is sufficient.
+
+## Public API, policy and optional providers
+
+REST/Controller owns methods/schemas, early body bounds, origin/session CSRF, structured envelopes and no-store errors. PublicFlows resolves keyed public selectors against the current session and generation. VerificationService remains the only challenge/proof engine; transitions recheck generation under the session lock, cancellation revokes proofs, and failed counts survive resend. Existing frontend clients unwrap the new envelope and share bootstrap. The asset revision changes even though the requested release version stays 0.3.0.
+
+SendPolicy reserves independent recipient/day, IP/session/purpose/site and cooldown budgets through Limiter. Each dimension commits independently; no nested transactions or rollback-based bypass. Distinct recipients use a locked scope row and keyed membership records in the existing limits table. Windows are anchored fixed windows, not rolling quotas. ClientIp validates REMOTE_ADDR and consults exactly one forwarded header only for configured trusted peers; IPv6 budgets group /64 and shared-IP limits remain configurable.
+
+EmailScreening composes normalized syntax, local domain policies and an optional DnsResolver contract. Native DNS accepts MX or A/AAAA fallback, rejects Null MX and converts resolver failures to retryable errors. Turnstile is optional and off by default. It checks provider success/hostname/action/time, claims token hashes atomically and never produces OTP proof. SecuritySettings owns capability/nonce-protected policy fields; Crypto seals stored provider secrets, with protected server configuration as an alternative. The browser bridge contacts Cloudflare only on a required enabled policy. See [the API contract](PUBLIC-API.md) for response shapes, defaults, privacy and qualification.
 
 ## Diagnostic session module
 

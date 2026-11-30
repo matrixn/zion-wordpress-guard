@@ -5,18 +5,8 @@ document.querySelectorAll('.zeg-widget').forEach((widget) => {
   const status = widget.querySelector('.zeg-status');
   const send = widget.querySelector('.zeg-send');
   const verify = widget.querySelector('.zeg-verify');
-  let csrf = '';
   let flow = '';
-  const request = async (action, body = {}) => {
-    const response = await fetch(widget.dataset.endpoint + action, {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', 'X-Zeg-Csrf': csrf },
-      body: JSON.stringify(body),
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || 'Verification unavailable. Please try again.');
-    return data;
-  };
+  const { request } = window.ZionEmailGuard.createClient(widget.dataset.endpoint);
   const busy = (value) => { send.disabled = value; verify.disabled = value; };
   email.addEventListener('input', () => { flow = ''; status.textContent = ''; });
   send.addEventListener('click', async () => {
@@ -24,7 +14,6 @@ document.querySelectorAll('.zeg-widget').forEach((widget) => {
     busy(true);
     flow = '';
     try {
-      csrf = (await request('session')).csrf;
       flow = (await request('challenge', { email: email.value, purpose: widget.dataset.purpose })).flow;
       status.textContent = 'Code sent. Check your inbox. You can request another code after 60 seconds.';
     } catch (error) { status.textContent = error.message; }

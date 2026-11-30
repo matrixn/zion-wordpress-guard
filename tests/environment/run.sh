@@ -10,6 +10,8 @@ wp plugin activate zion-email-guard
 wp eval 'echo "PHP ".PHP_VERSION.PHP_EOL; global $wpdb; echo "Database ".$wpdb->db_version().PHP_EOL;'
 wp core version
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/wordpress.php --use-include
+wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/migrations.php --use-include
+wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/public-api.php --use-include
 wp plugin install woocommerce --version="${ZEG_WC_VERSION:-11.3.1}" --activate
 wp plugin get woocommerce --field=version
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/woocommerce.php --use-include

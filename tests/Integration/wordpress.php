@@ -9,7 +9,7 @@ use Zion\EmailGuard\Integrations\WordPress\Registration;
 use Zion\EmailGuard\REST\Controller;
 
 $assert( ! class_exists( 'WooCommerce' ), 'WordPress-only environment required.' );
-$assert( ! in_array( false, ( new HealthCheck( $connection ) )->inspect(), true ), 'Health prerequisites.' );
+$assert( ! in_array( false, ( new HealthCheck( $connection, $configuration, $crypto ) )->inspect(), true ), 'Health prerequisites.' );
 ( new Migrations( $connection ) )->migrate();
 $registration = new Registration( $guard );
 $assert( $registration->validate( new WP_Error(), 'unverified', 'unverified@example.test' )->has_errors(), 'Unverified registration denied.' );
@@ -18,9 +18,9 @@ $flow_id         = $service->issue( 'owner@example.test', 'registration', '192.0
 $code            = $last_code;
 $original_cookie = ( new ReflectionProperty( $sessions, 'token' ) )->getValue( $sessions );
 unset( $_COOKIE['__Host-zeg_session'] );
-$foreign_sessions = new Zion\EmailGuard\Sessions\SessionManager( $connection, $crypto );
+$foreign_sessions = new Zion\EmailGuard\Sessions\SessionManager( $connection, $crypto, $audit );
 $foreign_sessions->current( true );
-$foreign_service = new Zion\EmailGuard\Verification\VerificationService( $connection, $crypto, $foreign_sessions, $limiter, new Zion\EmailGuard\Mail\Mailer(), $audit );
+$foreign_service = new Zion\EmailGuard\Verification\VerificationService( $connection, $crypto, $foreign_sessions, $limiter, new Zion\EmailGuard\Mail\Mailer(), $audit, $configuration, $send_policy, $screening );
 $assert( ! $foreign_service->verify( $flow_id, $code ), 'Correct code from another session denied.' );
 $_COOKIE['__Host-zeg_session'] = $original_cookie;
 $assert( ! $service->verify( $flow_id, '000000' === $code ? '111111' : '000000' ), 'Wrong OTP denied.' );
@@ -37,7 +37,7 @@ for ( $i = 0; $i < 5; ++$i ) {
 	$assert( ! $service->verify( $flow_id, '000000' === $code ? '111111' : '000000' ), 'Failed attempt committed.' );
 }
 $assert( ! $service->verify( $flow_id, $code ), 'Attempt budget exhausted.' );
-$controller = new Controller( $sessions, $service, $limiter );
+$controller = $api;
 $request    = new WP_REST_Request( 'POST', '/zion-email-guard/v1/challenge' );
 $request->set_header( 'origin', 'https://attacker.test' );
 $assert( is_wp_error( $controller->permission( $request ) ), 'Foreign origin denied.' );

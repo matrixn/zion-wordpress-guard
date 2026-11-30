@@ -17,6 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'ZION_EMAIL_GUARD_VERSION', '0.3.0' );
+define( 'ZION_EMAIL_GUARD_ASSET_VERSION', '0.3.0-public-api' );
 define( 'ZION_EMAIL_GUARD_FILE', __FILE__ );
 
 // A small PSR-4 fallback makes the distributed plugin independent of Composer installation.

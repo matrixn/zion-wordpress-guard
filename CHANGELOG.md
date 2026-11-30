@@ -2,6 +2,17 @@
 
 ## 0.3.0 — 2026-11-30
 
+### Public API and abuse-prevention stage
+
+- Add structured, strictly validated session/request/verify/resend/status/change-email/cancel endpoints with no-store success/error responses, HTTP 429/Retry-After, correct methods and plain-permalink routing. Preserve challenge and POST-status compatibility routes; update bundled clients for the new envelope.
+- Add hashed public flow selectors bound to session/generation, explicit cancellation/revocation, fixation/expiry tests and session-bound CSRF independent of guest nonces. Preserve cumulative flow failures across resends and recheck stale operations under the session lock.
+- Add atomic independent recipient hourly/daily, IP, session, distinct-recipient, purpose, site and email-change budgets. Add explicit trusted-proxy parsing, canonical IPv4/IPv6 identities and configurable shared-network limits.
+- Implement optional, disabled-by-default Turnstile with encrypted/server-configured secrets, hostname/action/time validation, atomic local replay prevention, bounded official Siteverify calls and a conditional browser bridge. OTP proof remains mandatory.
+- Add local allow/deny/disposable screening, IDN normalization and optional DNS MX/A/AAAA fallback, Null MX handling and retryable resolver errors without SMTP probing.
+- Add schema v3 with budget-preserving legacy migration, actionable Site Health guidance, redacted policy auditing, privacy text and API documentation. Execute three-version database/concurrency tests, unit tests and HTTP/browser/provider-fixture regressions. Keep metadata 0.3.0 with a new asset revision and archive suffix; this stage does not deploy to production.
+
+### Earlier inline-checkout stage
+
 - Replace the separate verification panel with an inline email confirmation link and accessible native dialog. Show the destination address, six-digit code entry, resend cooldown and positive verified-field feedback.
 - Preserve strict pre-render gating: initial verification initializes Checkout on the same URL; subsequent native email re-verification and classic checkout use the modal without navigation. Native submission uses validation and WooCommerce's documented checkout-disable thunk; classic submission is disabled until server proof succeeds.
 - Add pseudonymous session milestones and an administrator-only report for cart/checkout visits, email entry, mail acceptance, verification and order submission. Infer possible abandonment after 30 minutes of inactivity; never store the email value, IP, cart contents or payment data in diagnostics.

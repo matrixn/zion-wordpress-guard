@@ -14,13 +14,23 @@
         body: JSON.stringify(body),
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.message || 'Verification unavailable. Please try again.');
-      return data;
+      if (!response.ok) {
+        const error = new Error(data.message || 'Verification unavailable. Please try again.');
+        error.code = data.code;
+        error.details = data.data;
+        throw error;
+      }
+      return data.success === true ? data.data : data;
     }
     async function request(action, body) {
       if (!sessionPromise) sessionPromise = post('session', {}).then((data) => { csrf = data.csrf; }).catch((error) => { sessionPromise = undefined; throw error; });
       await sessionPromise;
-      return post(action, body);
+      try { return await post(action, body); }
+      catch (error) {
+        if (error.code !== 'zeg_turnstile_required' || !window.ZionEmailGuardTurnstile) throw error;
+        const token = await window.ZionEmailGuardTurnstile.solve(error.details.turnstile);
+        return post(action, { ...body, turnstile_token: token });
+      }
     }
     const client = { request };
     clients.set(endpoint, client);

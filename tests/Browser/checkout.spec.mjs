@@ -25,7 +25,7 @@ async function verify(page, email, initial = false) {
   await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
   const response = await sent;
   expect(response.ok()).toBeTruthy();
-  const { flow } = await response.json();
+  const { data: { flow } } = await response.json();
   const modal = page.getByRole('dialog');
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('status')).toContainText('We sent a code to the email address:');
@@ -41,9 +41,9 @@ async function verify(page, email, initial = false) {
   control('seed', flow);
   await modal.getByLabel('Verification code', { exact: true }).fill('000000');
   await modal.getByRole('button', { name: 'Verify email', exact: true }).click();
-  await expect(modal.getByRole('status')).toContainText('Verify your email with Zion Email Guard before continuing.');
+  await expect(modal.getByRole('status')).toContainText('The code is invalid, expired or unavailable. Request a new code if needed.');
   await refreshProof(page);
-  await expect(modal.getByRole('status')).toContainText('Verify your email with Zion Email Guard before continuing.');
+  await expect(modal.getByRole('status')).toContainText('The code is invalid, expired or unavailable. Request a new code if needed.');
   if (initial) await expect(page.locator('.zeg-locked-order')).toBeDisabled();
   else await expect(page.locator('.wc-block-components-checkout-place-order-button')).toBeDisabled();
   await modal.getByLabel('Verification code', { exact: true }).fill('123456');
@@ -135,7 +135,7 @@ test('classic checkout uses the existing email field and modal, with server-back
     await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
     const response = await sent;
     expect(response.ok()).toBeTruthy();
-    const { flow } = await response.json();
+    const { data: { flow } } = await response.json();
     control('seed', flow);
     const modal = page.getByRole('dialog');
     await expect(modal.locator('.zeg-otp-destination')).toHaveText(email);

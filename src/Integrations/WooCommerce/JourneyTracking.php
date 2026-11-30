@@ -88,8 +88,8 @@ final class JourneyTracking implements Integration {
 		if ( ! $this->configuration->journeys_enabled() || ! ( is_cart() || ( is_checkout() && ! is_order_received_page() && ! is_wc_endpoint_url( 'order-pay' ) ) ) ) {
 			return;
 		}
-		wp_enqueue_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION, true );
-		wp_enqueue_script( 'zeg-journeys', plugins_url( 'assets/journeys.js', ZION_EMAIL_GUARD_FILE ), array( 'zeg-verification-client' ), ZION_EMAIL_GUARD_VERSION, true );
+		wp_enqueue_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION, true );
+		wp_enqueue_script( 'zeg-journeys', plugins_url( 'assets/journeys.js', ZION_EMAIL_GUARD_FILE ), array( 'zeg-verification-client' ), ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		wp_add_inline_script(
 			'zeg-journeys',
 			'window.zionEmailGuardJourneys = ' . wp_json_encode(

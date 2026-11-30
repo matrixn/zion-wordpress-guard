@@ -53,7 +53,7 @@ WC()->customer->set_billing_email( 'blocks@example.test' );
 $proofs = $connection->table( 'proofs' );
 $wpdb->query( "UPDATE `$proofs` SET expires_at=DATE_SUB(UTC_TIMESTAMP(),INTERVAL 1 SECOND)" );
 $assert( str_contains( render_block( $block ), 'zeg-blocks-gate' ), 'Expiry closes pre-render gate.' );
-$controller = new Controller( $sessions, $service, $limiter );
+$controller = $api;
 $request    = new WP_REST_Request( 'POST', '/zion-email-guard/v1/status' );
 $request->set_header( 'content-type', 'application/json' );
 $request->set_header( 'origin', 'https://zeg.test' );
@@ -68,7 +68,7 @@ $request->set_body(
 );
 $assert( true === $controller->permission( $request ), 'Status requires session CSRF.' );
 $response = $controller->handle( 'status', $request );
-$assert( false === $response->get_data()['verified'], 'Expired proof status is false.' );
+$assert( false === $response->get_data()['data']['verified'], 'Expired proof status is false.' );
 remove_filter( 'render_block_data', $observer );
 $count_all_orders = static fn(): int => (int) wc_get_orders(
 	array(

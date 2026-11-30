@@ -17,7 +17,7 @@ services:
   cli:
     image: wordpress:cli-php${ZEG_PHP_VERSION:-8.2}
     user: "0:0"
-    entrypoint: ["php", "-d", "memory_limit=512M", "/usr/local/bin/wp"]
+    entrypoint: ["php", "-d", "memory_limit=512M", "-d", "zend.exception_ignore_args=1", "/usr/local/bin/wp"]
     depends_on:
       db:
         condition: service_healthy

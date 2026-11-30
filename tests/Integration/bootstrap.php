@@ -14,17 +14,24 @@ use Zion\EmailGuard\Verification\VerificationService;
 if ( ! defined( 'WP_CLI' ) || ! WP_CLI || home_url() !== 'https://zeg.test' ) {
 	throw new RuntimeException( 'Disposable test site only.' );
 }
-$_SERVER['HTTPS'] = 'on';
+$_SERVER['HTTPS']       = 'on';
+$_SERVER['REMOTE_ADDR'] = '192.0.2.200';
 global $wpdb;
-$connection = new Connection( $wpdb );
-$crypto     = new Crypto( wp_salt( 'auth' ) );
-$limiter    = new Limiter( $connection, $crypto );
-$sessions   = new SessionManager( $connection, $crypto );
-$audit      = new Logger( $connection );
-$service    = new VerificationService( $connection, $crypto, $sessions, $limiter, new Mailer(), $audit );
-$guard      = new Guard( $service );
-$assertions = 0;
-$assert     = static function ( bool $condition, string $message ) use ( &$assertions ): void {
+$connection    = new Connection( $wpdb );
+$crypto        = new Crypto( wp_salt( 'auth' ) );
+$limiter       = new Limiter( $connection, $crypto );
+$sessions      = new SessionManager( $connection, $crypto, new Logger( $connection ) );
+$audit         = new Logger( $connection );
+$configuration = new Zion\EmailGuard\Settings\Configuration();
+$send_policy   = new Zion\EmailGuard\RateLimiting\SendPolicy( $limiter, $configuration, $audit );
+$screening     = new Zion\EmailGuard\Verification\EmailScreening( $configuration, new Zion\EmailGuard\Verification\NativeDnsResolver(), $audit );
+$service       = new VerificationService( $connection, $crypto, $sessions, $limiter, new Mailer(), $audit, $configuration, $send_policy, $screening );
+$public_flows  = new Zion\EmailGuard\Verification\PublicFlows( $connection, $crypto, $sessions, $audit );
+$turnstile     = new Zion\EmailGuard\Integrations\Turnstile\Turnstile( $configuration, $limiter, $crypto, $audit );
+$api           = new Zion\EmailGuard\REST\Controller( $sessions, $service, $limiter, $public_flows, new Zion\EmailGuard\Security\ClientIp( $configuration ), $turnstile, $audit, $crypto, $configuration );
+$guard         = new Guard( $service );
+$assertions    = 0;
+$assert        = static function ( bool $condition, string $message ) use ( &$assertions ): void {
 	++$assertions;
 	if ( ! $condition ) {
 		throw new RuntimeException( esc_html( $message ) );

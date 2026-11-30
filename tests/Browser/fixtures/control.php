@@ -15,6 +15,21 @@ if ( 'info' === $operation ) {
 			)
 		)
 	);
+} elseif ( in_array( $operation, array( 'turnstile-on', 'turnstile-down' ), true ) ) {
+	$crypto = new Zion\EmailGuard\Security\Crypto( wp_salt( 'auth' ) );
+	update_option( 'zeg_test_turnstile', $operation );
+	update_option(
+		'zeg_security',
+		array(
+			'turnstile_mode'     => 'always',
+			'turnstile_contexts' => array( 'checkout' ),
+			'turnstile_site_key' => 'synthetic-browser-site-key',
+			'_turnstile_secret'  => $crypto->seal( 'synthetic-browser-secret' ),
+		)
+	);
+} elseif ( 'turnstile-off' === $operation ) {
+	delete_option( 'zeg_test_turnstile' );
+	update_option( 'zeg_security', array() );
 } elseif ( 'locale-ro' === $operation ) {
 	update_option( 'WPLANG', 'ro_RO' );
 } elseif ( 'locale-en' === $operation ) {
@@ -42,7 +57,13 @@ if ( 'info' === $operation ) {
 	$flow_id = getenv( 'ZEG_TEST_FLOW' );
 	if ( ! is_string( $flow_id ) || ! preg_match( '/^[a-f0-9]{64}$/D', $flow_id ) ) {
 		throw new RuntimeException( 'Invalid fixture flow.' ); }
-	$flows      = $wpdb->prefix . 'zeg_flows';
+	$flows   = $wpdb->prefix . 'zeg_flows';
+	$handles = $wpdb->prefix . 'zeg_handles';
+	$crypto  = new Zion\EmailGuard\Security\Crypto( wp_salt( 'auth' ) );
+	$flow_id = $wpdb->get_var( $wpdb->prepare( "SELECT flow_id FROM `$handles` WHERE handle_hash=%s AND expires_at>UTC_TIMESTAMP()", $crypto->digest( 'public-flow', $flow_id ) ) );
+	if ( ! is_string( $flow_id ) ) {
+		throw new RuntimeException( 'Fixture handle not found.' );
+	}
 	$challenges = $wpdb->prefix . 'zeg_challenges';
 	$generation = (int) $wpdb->get_var( $wpdb->prepare( "SELECT generation FROM `$flows` WHERE id=%s", $flow_id ) );
 	$crypto     = new Zion\EmailGuard\Security\Crypto( wp_salt( 'auth' ) );

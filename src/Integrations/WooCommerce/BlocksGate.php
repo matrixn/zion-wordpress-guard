@@ -57,14 +57,14 @@ final class BlocksGate implements Integration {
 	}
 
 	public function assets( bool $native, bool $classic = false ): void {
-		wp_register_style( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.css', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION );
+		wp_register_style( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.css', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION );
 		wp_enqueue_style( 'zeg-checkout-blocks' );
-		wp_register_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION, true );
+		wp_register_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		$dependencies = array( 'zeg-verification-client', 'wp-element', 'wp-i18n' );
 		if ( $native ) {
 			$dependencies = array_merge( $dependencies, array( 'wp-data', 'wp-plugins', 'wp-api-fetch', 'wc-blocks-checkout', 'wc-blocks-data-store' ) );
 		}
-		wp_register_script( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.js', ZION_EMAIL_GUARD_FILE ), $dependencies, ZION_EMAIL_GUARD_VERSION, true );
+		wp_register_script( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.js', ZION_EMAIL_GUARD_FILE ), $dependencies, ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		wp_add_inline_script( 'zeg-checkout-blocks', 'window.zionEmailGuardBlocks = ' . wp_json_encode( array_merge( $this->data( $native ), array( 'classic' => $classic ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
 		wp_set_script_translations( 'zeg-checkout-blocks', 'zion-email-guard', dirname( ZION_EMAIL_GUARD_FILE ) . '/languages' );
 		if ( ! $native ) {

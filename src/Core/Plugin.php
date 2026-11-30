@@ -13,6 +13,7 @@ use Zion\EmailGuard\CLI\Commands;
 use Zion\EmailGuard\Database\Connection;
 use Zion\EmailGuard\Database\Migrations;
 use Zion\EmailGuard\Frontend\Widget;
+use Zion\EmailGuard\Frontend\ClientAssets;
 use Zion\EmailGuard\Integrations\WooCommerce\Checkout;
 use Zion\EmailGuard\Integrations\WooCommerce\BlocksGate;
 use Zion\EmailGuard\Integrations\WooCommerce\JourneyTracking;
@@ -25,6 +26,13 @@ use Zion\EmailGuard\Security\Crypto;
 use Zion\EmailGuard\Security\Guard;
 use Zion\EmailGuard\Sessions\SessionManager;
 use Zion\EmailGuard\Settings\Configuration;
+use Zion\EmailGuard\Settings\SecuritySettings;
+use Zion\EmailGuard\Security\ClientIp;
+use Zion\EmailGuard\Integrations\Turnstile\Turnstile;
+use Zion\EmailGuard\RateLimiting\SendPolicy;
+use Zion\EmailGuard\Verification\EmailScreening;
+use Zion\EmailGuard\Verification\NativeDnsResolver;
+use Zion\EmailGuard\Verification\PublicFlows;
 use Zion\EmailGuard\Verification\VerificationService;
 
 final class Plugin {
@@ -37,20 +45,27 @@ final class Plugin {
 			$c->set( Configuration::class, static fn() => new Configuration() );
 			$c->set( Journeys::class, static fn( Container $c ) => new Journeys( $c->get( Connection::class ) ) );
 			$c->set( Limiter::class, static fn( Container $c ) => new Limiter( $c->get( Connection::class ), $c->get( Crypto::class ) ) );
-			$c->set( SessionManager::class, static fn( Container $c ) => new SessionManager( $c->get( Connection::class ), $c->get( Crypto::class ) ) );
+			$c->set( SessionManager::class, static fn( Container $c ) => new SessionManager( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ) );
 			$c->set( Logger::class, static fn( Container $c ) => new Logger( $c->get( Connection::class ) ) );
 			$c->set( Mailer::class, static fn() => new Mailer() );
-			$c->set( VerificationService::class, static fn( Container $c ) => new VerificationService( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Mailer::class ), $c->get( Logger::class ) ) );
+			$c->set( ClientIp::class, static fn( Container $c ) => new ClientIp( $c->get( Configuration::class ) ) );
+			$c->set( SendPolicy::class, static fn( Container $c ) => new SendPolicy( $c->get( Limiter::class ), $c->get( Configuration::class ), $c->get( Logger::class ) ) );
+			$c->set( EmailScreening::class, static fn( Container $c ) => new EmailScreening( $c->get( Configuration::class ), new NativeDnsResolver(), $c->get( Logger::class ) ) );
+			$c->set( PublicFlows::class, static fn( Container $c ) => new PublicFlows( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Logger::class ) ) );
+			$c->set( Turnstile::class, static fn( Container $c ) => new Turnstile( $c->get( Configuration::class ), $c->get( Limiter::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ) );
+			$c->set( VerificationService::class, static fn( Container $c ) => new VerificationService( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Mailer::class ), $c->get( Logger::class ), $c->get( Configuration::class ), $c->get( SendPolicy::class ), $c->get( EmailScreening::class ) ) );
 			$c->set( Guard::class, static fn( Container $c ) => new Guard( $c->get( VerificationService::class ) ) );
-			$c->set( HealthCheck::class, static fn( Container $c ) => new HealthCheck( $c->get( Connection::class ) ) );
+			$c->set( HealthCheck::class, static fn( Container $c ) => new HealthCheck( $c->get( Connection::class ), $c->get( Configuration::class ), $c->get( Crypto::class ) ) );
 			$c->set( Retention::class, static fn( Container $c ) => new Retention( $c->get( Connection::class ), $c->get( Configuration::class ) ) );
 			if ( (int) get_option( 'zeg_schema_version', 0 ) !== Migrations::VERSION ) {
 				( new Migrations( $c->get( Connection::class ) ) )->migrate();
 			}
 			$registry = new IntegrationRegistry();
 			$registry->register(
+				new ClientAssets(),
 				new Registration( $c->get( Guard::class ) ),
-				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ) ),
+				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ) ),
+				new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
 				new Widget(),
 				new Dashboard( $c->get( Connection::class ), $c->get( HealthCheck::class ) ),
 				$c->get( Retention::class ),

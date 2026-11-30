@@ -4,6 +4,54 @@ declare(strict_types=1);
 namespace Zion\EmailGuard\Settings;
 
 final class Configuration {
+	public const LIMITS = array(
+		'email_hour'            => 5,
+		'email_day'             => 10,
+		'ip_hour'               => 20,
+		'session_hour'          => 10,
+		'distinct_hour'         => 5,
+		'purpose_hour'          => 500,
+		'site_hour'             => 500,
+		'site_day'              => 2000,
+		'resends'               => 3,
+		'cooldown'              => 60,
+		'failures'              => 5,
+		'changes_hour'          => 3,
+		'turnstile_threshold'   => 3,
+		'bootstrap_hour'        => 30,
+		'bootstrap_site_hour'   => 5000,
+		'public_ip_window'      => 240,
+		'public_session_window' => 240,
+		'verify_ip_window'      => 100,
+		'verify_session_window' => 30,
+		'status_session_window' => 120,
+	);
+
+	public function security(): array {
+		$stored = get_option( 'zeg_security', array() );
+		$stored = is_array( $stored ) ? $stored : array();
+		$result = self::LIMITS;
+		foreach ( self::LIMITS as $key => $default ) {
+			$result[ $key ] = max( 1, min( in_array( $key, array( 'failures', 'resends' ), true ) ? $default : 100000, (int) ( $stored[ $key ] ?? $default ) ) );
+		}
+		foreach ( array( 'trusted_proxies', 'allow_domains', 'deny_domains', 'disposable_domains' ) as $key ) {
+			$result[ $key ] = array_slice( array_filter( (array) ( $stored[ $key ] ?? array() ), 'is_string' ), 0, 500 );
+		}
+		$result['proxy_header'] = in_array( $stored['proxy_header'] ?? '', array( 'none', 'x-forwarded-for', 'cf-connecting-ip' ), true ) ? $stored['proxy_header'] : 'none';
+		$result['syntax']       = 'WordPress' === ( $stored['syntax'] ?? '' ) ? 'WordPress' : 'php';
+		foreach ( array( 'dns_check', 'block_disposable' ) as $key ) {
+			$result[ $key ] = ! empty( $stored[ $key ] );
+		}
+		$result['turnstile_mode']     = in_array( $stored['turnstile_mode'] ?? '', array( 'always', 'suspicious', 'failures' ), true ) ? $stored['turnstile_mode'] : 'disabled';
+		$result['turnstile_contexts'] = array_values( array_intersect( array( 'checkout', 'registration' ), (array) ( $stored['turnstile_contexts'] ?? array( 'checkout', 'registration' ) ) ) );
+		$result['turnstile_site_key'] = is_string( $stored['turnstile_site_key'] ?? null ) ? $stored['turnstile_site_key'] : '';
+		return $result;
+	}
+
+	public function secret_cipher(): string {
+		$stored = get_option( 'zeg_security', array() );
+		return is_array( $stored ) && is_string( $stored['_turnstile_secret'] ?? null ) ? $stored['_turnstile_secret'] : '';
+	}
 	public function journeys_enabled(): bool {
 		return (bool) get_option( 'zeg_journeys_enabled', true );
 	}

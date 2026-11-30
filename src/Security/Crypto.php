@@ -20,6 +20,28 @@ final class Crypto {
 		return bin2hex( random_bytes( 32 ) );
 	}
 
+	public function seal( string $secret ): string {
+		$iv     = random_bytes( 12 );
+		$tag    = '';
+		$cipher = openssl_encrypt( $secret, 'aes-256-gcm', hex2bin( $this->digest( 'secret-key', '' ) ), OPENSSL_RAW_DATA, $iv, $tag, 'zion-email-guard', 16 );
+		if ( false === $cipher ) {
+			throw new \RuntimeException( 'Secret encryption unavailable.' );
+		}
+		return bin2hex( $iv . $tag . $cipher );
+	}
+
+	public function open( string $cipher ): string {
+		$raw = preg_match( '/^(?:[a-f0-9]{2})+$/D', $cipher ) ? hex2bin( $cipher ) : false;
+		if ( false === $raw || strlen( $raw ) < 29 ) {
+			throw new \RuntimeException( 'Secret configuration unavailable.' );
+		}
+		$secret = openssl_decrypt( substr( $raw, 28 ), 'aes-256-gcm', hex2bin( $this->digest( 'secret-key', '' ) ), OPENSSL_RAW_DATA, substr( $raw, 0, 12 ), substr( $raw, 12, 16 ), 'zion-email-guard' );
+		if ( false === $secret ) {
+			throw new \RuntimeException( 'Secret configuration unavailable.' );
+		}
+		return $secret;
+	}
+
 	public function otp(): string {
 		return sprintf( '%06d', random_int( 0, 999999 ) );
 	}
