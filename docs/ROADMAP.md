@@ -1,5 +1,12 @@
 # Roadmap
 
+## 0.4.0 transactional mail and audit
+
+- [x] wp_mail transport abstraction, durable send claims, uncertainty/recovery and message/generation correlation without OTP outbox storage.
+- [x] HTML/text templates, English/Romanian branding, guarded preview/dummy tests and logging-conflict guidance.
+- [x] Contextual HMAC-linked audit, exact aggregate counters, encrypted recipients, audited reveals, bounded masked search/export, retention anchors and key rotation.
+- [ ] Real signed provider receipt adapters, broad mail-client/SMTP-plugin qualification, external audit checkpoints and independent cryptographic review.
+
 ## 0.1.0 foundation
 
 - [x] Standalone modular plugin, lifecycle/schema, configuration and health checks.

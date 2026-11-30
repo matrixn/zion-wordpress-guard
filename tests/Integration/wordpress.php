@@ -20,7 +20,7 @@ $original_cookie = ( new ReflectionProperty( $sessions, 'token' ) )->getValue( $
 unset( $_COOKIE['__Host-zeg_session'] );
 $foreign_sessions = new Zion\EmailGuard\Sessions\SessionManager( $connection, $crypto, $audit );
 $foreign_sessions->current( true );
-$foreign_service = new Zion\EmailGuard\Verification\VerificationService( $connection, $crypto, $foreign_sessions, $limiter, new Zion\EmailGuard\Mail\Mailer(), $audit, $configuration, $send_policy, $screening );
+$foreign_service = new Zion\EmailGuard\Verification\VerificationService( $connection, $crypto, $foreign_sessions, $limiter, $delivery, $audit, $configuration, $send_policy, $screening );
 $assert( ! $foreign_service->verify( $flow_id, $code ), 'Correct code from another session denied.' );
 $_COOKIE['__Host-zeg_session'] = $original_cookie;
 $assert( ! $service->verify( $flow_id, '000000' === $code ? '111111' : '000000' ), 'Wrong OTP denied.' );

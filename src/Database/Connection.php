@@ -8,10 +8,11 @@ use Throwable;
 use wpdb;
 
 final class Connection {
+	private int $transaction_depth = 0;
 	public function __construct( public readonly wpdb $db ) {}
 
 	public function table( string $name ): string {
-		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles' ), true ) ) {
+		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts' ), true ) ) {
 			throw new RuntimeException( 'Unknown table.' );
 		}
 		return $this->db->prefix . 'zeg_' . $name;
@@ -33,8 +34,21 @@ final class Connection {
 		return $row;
 	}
 
+	/** Callers supply bounded, prepared queries. */
+	public function rows( string $sql ): array {
+		$rows = $this->db->get_results( $sql, ARRAY_A );
+		if ( $this->db->last_error ) {
+			throw new RuntimeException( 'Security storage unavailable.' );
+		}
+		return $rows ?? array();
+	}
+
 	public function transaction( callable $operation ): mixed {
+		if ( $this->transaction_depth > 0 ) {
+			return $operation(); // Nested services participate in the caller's atomic transaction.
+		}
 		$this->execute( 'START TRANSACTION' );
+		++$this->transaction_depth;
 		try {
 			$result = $operation();
 			$this->execute( 'COMMIT' );
@@ -42,6 +56,12 @@ final class Connection {
 		} catch ( Throwable $error ) {
 			$this->db->query( 'ROLLBACK' );
 			throw $error;
+		} finally {
+			--$this->transaction_depth;
 		}
+	}
+
+	public function in_transaction(): bool {
+		return $this->transaction_depth > 0;
 	}
 }

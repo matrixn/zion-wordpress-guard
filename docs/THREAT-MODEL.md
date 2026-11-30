@@ -1,5 +1,11 @@
 # Threat model
 
+## 0.4.0 mail and audit boundary
+
+New threats include duplicate SMTP calls, crashes after transport acceptance, cancellation during a send, persistent OTP leakage through external mail logs/queues, header/template injection, forged provider receipts, recipient disclosure, stolen ciphertext, lost encryption keys, audit edits/deletion/snapshot rollback and log flooding. Durable claims precede network calls; unknown outcomes close verification and recover without retransmission. Fixed escaped templates, non-secret subject variables and scoped PHPMailer hooks limit injection/cross-mail contamination. Only a signature-validating trusted adapter can supply provider outcomes; no public webhook ships.
+
+Recipient ciphertext uses AES-GCM with lookup/key-bound AAD, separate keyed search and audited capability/nonce-controlled reveals. No message bodies/OTP values enter plugin storage. HMAC-linked append-only entries and authenticated exact aggregate counters provide local tamper evidence, with bounded cursor reads and integrity-checked retention anchors. Privileged database/key administrators and full-snapshot rollback remain outside that guarantee. Third-party SMTP/logging settings and broad mail-client behavior need independent operational qualification; documented warnings are not proof that logging is disabled.
+
 Assets: account-creation authority, order/customer integrity, verified-email proofs, mail reputation, cryptographic secret and pseudonymous security records. Actors: anonymous visitors, authenticated low-privilege customers, distributed bots and administrators. Boundaries: browser → REST/form validation → plugin services → InnoDB; plugin → WordPress mail provider; administrator → audit UI. HTTPS, server salts, trusted plugin code and database access controls are prerequisites.
 
 | Threat | Foundation controls | Residual risk / acceptance work |

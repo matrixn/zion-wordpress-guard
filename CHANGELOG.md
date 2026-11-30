@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-11-30
+
+- Reuse wp_mail through a transport abstraction, with concurrency-safe correlated send reservations, explicit acceptance/failure/uncertainty, network calls outside transactions and bounded recovery without persistent OTP bodies or automatic retries.
+- Add responsive navy/emerald HTML and plain-text verification mail, English/Romanian copy, safe branding/subject/sender settings and protected dummy previews/test messages.
+- Expand audit context and lifecycle events, HMAC-linked immutable entries, authenticated aggregate occurrence counters, integrity scanning, retention anchors and administrator provisioning/configuration/export/access events.
+- Add AES-256-GCM encrypted recipients, keyed search, masked administrative lists, audited reveals, bounded JSON exports and key-ring rotation. Schema v4 upgrades legacy audit rows without inventing historical signatures.
+- Warn about possible third-party body logging/queue conflicts. Provider receipt authentication is a trusted adapter extension contract; no real delivery webhook/provider is bundled.
+- Deploy the previously completed 0.3.0 API stage through WordPress at the user's explicit request; see its separate deployment record. Qualification and deployment of 0.4.0 are recorded in implementation status.
+
 ## 0.3.0 — 2026-11-30
 
 ### Public API and abuse-prevention stage

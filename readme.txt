@@ -2,7 +2,7 @@
 Contributors: matrixn
 Tags: email verification, security, registration, woocommerce, otp
 Requires PHP: 8.2
-Stable tag: 0.3.0
+Stable tag: 0.4.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -23,6 +23,11 @@ HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks i
 3. Use [zion_email_guard] or [zion_email_guard purpose="checkout"] as needed.
 
 == Changelog ==
+
+= 0.4.0 =
+* Transactional wp_mail transport, HTML/text templates and protected branding, preview and dummy-test tools.
+* Correlated send states, uncertainty recovery and trusted provider receipt extension contract; transport acceptance never claims inbox delivery.
+* HMAC-linked audit, aggregate abuse counters, encrypted recipients, masked search/export, audited reveals, key rotation and schema v4.
 
 = 0.3.0 =
 * Public API with strict schemas, no-store responses, opaque session-bound selectors, cumulative attempt limits and concurrent abuse-prevention tests.

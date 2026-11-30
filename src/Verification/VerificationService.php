@@ -6,7 +6,7 @@ namespace Zion\EmailGuard\Verification;
 
 use RuntimeException;
 use Zion\EmailGuard\Audit\Logger;
-use Zion\EmailGuard\Contracts\EmailSender;
+use Zion\EmailGuard\Mail\DeliveryEngine;
 use Zion\EmailGuard\Database\Connection;
 use Zion\EmailGuard\RateLimiting\Limiter;
 use Zion\EmailGuard\RateLimiting\SendPolicy;
@@ -21,7 +21,7 @@ final class VerificationService {
 		private readonly Crypto $crypto,
 		private readonly SessionManager $sessions,
 		private readonly Limiter $limiter,
-		private readonly EmailSender $mailer,
+		private readonly DeliveryEngine $mailer,
 		private readonly Logger $audit,
 		private readonly Configuration $configuration,
 		private readonly SendPolicy $send_policy,
@@ -34,15 +34,14 @@ final class VerificationService {
 		$email      = $this->screening->accept( $email, $session );
 		$email_hash = $this->crypto->digest( 'email', $email );
 		$this->send_policy->reserve( $email_hash, $session, $purpose, $ip );
-		$c                                     = $this->connection;
-		$db                                    = $c->db;
-		$flows                                 = $c->table( 'flows' );
-		$challenges                            = $c->table( 'challenges' );
-		$proofs                                = $c->table( 'proofs' );
-		$deliveries                            = $c->table( 'deliveries' );
-		$otp                                   = $this->crypto->otp();
-		$result                                = $c->transaction(
-			function () use ( $c, $db, $flows, $challenges, $proofs, $deliveries, $email_hash, $session, $purpose, $otp, $expected ): array {
+		$c          = $this->connection;
+		$db         = $c->db;
+		$flows      = $c->table( 'flows' );
+		$challenges = $c->table( 'challenges' );
+		$proofs     = $c->table( 'proofs' );
+		$otp        = '';
+		$result     = $c->transaction(
+			function () use ( $c, $db, $flows, $challenges, $proofs, $email_hash, $email, $session, $purpose, &$otp, $expected ): array {
 				$this->lock_session( $session );
 				$flow = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
 				$p    = $this->configuration->security();
@@ -53,28 +52,38 @@ final class VerificationService {
 					throw new PublicFailure( 'zeg_flow_limited', __( 'This verification cannot send another code. Please wait and start again.', 'zion-email-guard' ), 429, 600 );
 				}
 				$id         = $flow ? $flow['id'] : $this->crypto->token();
+				$otp        = $this->crypto->otp();
 				$generation = $flow ? (int) $flow['generation'] + 1 : 1;
 				$c->execute( $db->prepare( "INSERT INTO `$flows` (id,session_hash,email_hash,purpose,generation,created_at,expires_at) VALUES (%s,%s,%s,%s,%d,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)) ON DUPLICATE KEY UPDATE generation=VALUES(generation),resends=resends+1,expires_at=VALUES(expires_at)", $id, $session, $email_hash, $purpose, $generation ) );
 				$c->execute( $db->prepare( "DELETE FROM `$proofs` WHERE flow_id=%s", $id ) );
 				$c->execute( $db->prepare( "INSERT INTO `$challenges` (flow_id,generation,otp_hash,expires_at,consumed) VALUES (%s,%d,%s,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),2)", $id, $generation, $this->crypto->digest( 'otp:' . $id . ':' . $generation, $otp ) ) );
-				$c->execute( $db->prepare( "INSERT INTO `$deliveries` (flow_id,status,created_at) VALUES (%s,'pending',UTC_TIMESTAMP())", $id ) );
-				return array( $id, $generation, (int) $db->insert_id );
+				$delivery = $this->mailer->reserve( $id, $generation, $purpose, $email );
+				$context  = $this->mailer->context( $delivery );
+				$this->audit->record( 'verification_requested', $session, $context );
+				$this->audit->record( 'otp_generated', $session, $context );
+				if ( $flow ) {
+					$this->audit->record( 'otp_resend', $session, $context );
+					$this->audit->record( 'otp_invalidated', $session, array_replace( $context, array( 'generation' => $generation - 1 ) ) );
+				}
+				return array( $id, $generation, (int) $delivery['id'], $context );
 			}
 		);
-		list( $id, $generation, $delivery_id ) = $result;
-		$sent                                  = false;
+		list( $id, $generation, $delivery_id, $context ) = $result;
+		$sent = false;
 		try {
-			$sent = $this->mailer->send( $email, $otp );
+			$sent = 'accepted' === $this->mailer->dispatch( $delivery_id, $email, $otp )->status;
 		} finally {
 			unset( $otp );
 			$c->transaction(
-				function () use ( $c, $db, $deliveries, $challenges, $delivery_id, $id, $generation, $sent ): void {
-					$c->execute( $db->prepare( "UPDATE `$deliveries` SET status=%s WHERE id=%d", $sent ? 'accepted' : 'failed', $delivery_id ) );
-					$c->execute( $db->prepare( "UPDATE `$challenges` SET consumed=%d WHERE flow_id=%s AND generation=%d", $sent ? 0 : 1, $id, $generation ) );
+				function () use ( $c, $db, $flows, $session, $challenges, $id, $generation, $sent ): void {
+					$this->lock_session( $session );
+					$current  = $c->row( $db->prepare( "SELECT generation,cancelled FROM `$flows` WHERE id=%s FOR UPDATE", $id ) );
+					$activate = $sent && $current && ! (int) $current['cancelled'] && (int) $current['generation'] === $generation;
+					$c->execute( $db->prepare( "UPDATE `$challenges` SET consumed=%d WHERE flow_id=%s AND generation=%d AND consumed=2", $activate ? 0 : 1, $id, $generation ) );
 				}
 			);
 		}
-		$this->audit->record( $sent ? 'challenge_issued' : 'mail_failed', $session );
+		$this->audit->record( $sent ? 'challenge_issued' : 'request_denied', $session, $context );
 		if ( ! $sent ) {
 			throw new RuntimeException( 'Verification request cannot be processed.' );
 		}
@@ -98,12 +107,18 @@ final class VerificationService {
 		$valid      = $c->transaction(
 			function () use ( $c, $db, $flows, $challenges, $proofs, $id, $otp, $session, $generation ): bool {
 				$this->lock_session( $session );
-				$flow = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE id=%s AND session_hash=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", $id, $session ) );
+				$flow    = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE id=%s AND session_hash=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", $id, $session ) );
+				$context = $flow ? $this->audit_context( $flow ) : array( 'flow_id' => $id );
+				$this->audit->record( 'otp_entered', $session, $context );
 				if ( ! $flow || ( null !== $generation && (int) $flow['generation'] !== $generation ) || (int) $flow['failed_attempts'] >= $this->configuration->security()['failures'] ) {
+					$known = $c->row( $db->prepare( "SELECT session_hash,expires_at FROM `$flows` WHERE id=%s", $id ) );
+					$event = $known && ! hash_equals( $known['session_hash'], $session ) ? 'session_mismatch' : ( $known && $known['expires_at'] <= gmdate( 'Y-m-d H:i:s' ) ? 'otp_expired' : 'replay_attempt' );
+					$this->audit->record( $event, $session, $context );
 					return false;
 				}
 				$challenge = $c->row( $db->prepare( "SELECT * FROM `$challenges` WHERE flow_id=%s AND generation=%d AND consumed=0 AND attempts<5 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", $id, $flow['generation'] ) );
 				if ( ! $challenge ) {
+					$this->audit->record( 'replay_attempt', $session, $context );
 					return false;
 				}
 				$match = $this->crypto->matches( $challenge['otp_hash'], 'otp:' . $id . ':' . $flow['generation'], $otp );
@@ -114,10 +129,10 @@ final class VerificationService {
 				} else {
 					$c->execute( $db->prepare( "UPDATE `$flows` SET failed_attempts=LEAST(failed_attempts+1,255) WHERE id=%s", $id ) );
 				}
+				$this->audit->record( $match ? 'verification_passed' : 'verification_failed', $session, $context );
 				return $match;
 			}
 		);
-		$this->audit->record( $valid ? 'verification_passed' : 'verification_failed', $session );
 		if ( ! $valid ) {
 			$this->limiter->allow( 'failed:' . $session, 100000, 3600 );
 		}
@@ -140,6 +155,7 @@ final class VerificationService {
 	public function cancel( string $id, ?int $generation = null ): void {
 		$session = $this->sessions->current();
 		$c       = $this->connection;
+		$flows   = $c->table( 'flows' );
 		$c->transaction(
 			function () use ( $c, $session, $id, $generation ): void {
 				$this->lock_session( $session );
@@ -154,15 +170,24 @@ final class VerificationService {
 				$c->execute( $c->db->prepare( "UPDATE `$challenges` SET consumed=1 WHERE flow_id=%s", $id ) );
 			}
 		);
-		$this->audit->record( 'flow_cancelled', $session );
+		$flow = $c->row( $c->db->prepare( "SELECT * FROM `$flows` WHERE id=%s AND session_hash=%s", $id, $session ) );
+		$this->audit->record( 'flow_cancelled', $session, $flow ? $this->audit_context( $flow ) : array( 'flow_id' => $id ) );
 	}
 
 	public function change_email( array $flow, string $email, string $ip ): string {
 		$session = $this->sessions->current();
-		$this->limiter->enforce( 'changes:' . $session, $this->configuration->security()['changes_hour'], 3600 );
-		$this->cancel( $flow['id'], (int) $flow['generation'] );
-		$this->audit->record( 'email_changed', $session );
-		return $this->issue( $email, $flow['purpose'], $ip );
+		$context = $this->audit_context( $flow );
+		$this->audit->record( 'email_change_requested', $session, $context );
+		try {
+			$this->limiter->enforce( 'changes:' . $session, $this->configuration->security()['changes_hour'], 3600 );
+			$this->cancel( $flow['id'], (int) $flow['generation'] );
+			$id = $this->issue( $email, $flow['purpose'], $ip );
+			$this->audit->record( 'email_changed', $session, $context );
+			return $id;
+		} catch ( \Throwable $error ) {
+			$this->audit->record( 'email_change_denied', $session, $context );
+			throw $error;
+		}
 	}
 
 	public function flow_verified( array $flow ): bool {
@@ -183,16 +208,84 @@ final class VerificationService {
 				$this->lock_session( $session );
 				$proof = $c->row( $db->prepare( "SELECT flow_id FROM `$table` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND consumed=0 AND expires_at>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
 				if ( ! $proof ) {
-					$this->audit->record( 'proof_denied', $session );
+					$this->audit->record(
+						'proof_denied',
+						$session,
+						array(
+							'purpose'        => $purpose,
+							'recipient_hash' => $email_hash,
+							'reason'         => 'unverified',
+						)
+					);
+					$this->audit->record(
+						$purpose . '_blocked',
+						$session,
+						array(
+							'purpose'        => $purpose,
+							'recipient_hash' => $email_hash,
+							'reason'         => 'unverified',
+						)
+					);
 					return false;
 				}
+				$flows   = $c->table( 'flows' );
+				$flow    = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE id=%s", $proof['flow_id'] ) );
+				$context = $flow ? $this->audit_context( $flow ) : array(
+					'flow_id'        => $proof['flow_id'],
+					'purpose'        => $purpose,
+					'recipient_hash' => $email_hash,
+				);
+				$this->audit->record( 'proof_reserved', $session, $context );
 				if ( $consume ) {
-					$c->execute( $db->prepare( "UPDATE `$table` SET consumed=1 WHERE flow_id=%s AND consumed=0", $proof['flow_id'] ) );
+					if ( 1 !== $c->execute( $db->prepare( "UPDATE `$table` SET consumed=1 WHERE flow_id=%s AND consumed=0", $proof['flow_id'] ) ) ) {
+						throw new RuntimeException( 'Proof consumption unavailable.' );
+					}
+					$this->audit->record( 'proof_consumed', $session, $context );
 				}
-				$this->audit->record( 'proof_authorized', $session );
+				$this->audit->record( 'proof_authorized', $session, $context );
+				$this->audit->record( $purpose . '_allowed', $session, $context );
 				return true;
 			}
 		);
+	}
+
+	private function audit_context( array $flow ): array {
+		$c     = $this->connection;
+		$table = $c->table( 'deliveries' );
+		$row   = $c->row( $c->db->prepare( "SELECT * FROM `$table` WHERE flow_id=%s AND generation=%d ORDER BY id DESC LIMIT 1", $flow['id'], $flow['generation'] ) );
+		return $row && $row['message_id'] ? $this->mailer->context( $row ) : array(
+			'flow_id'        => $flow['id'],
+			'generation'     => (int) $flow['generation'],
+			'purpose'        => $flow['purpose'],
+			'recipient_hash' => $flow['email_hash'],
+		);
+	}
+
+	public function rejected( string $purpose, string $reason ): void {
+		$purpose = Email::purpose( $purpose );
+		try {
+			$subject = $this->sessions->current();
+		} catch ( \Throwable ) {
+			$subject = $this->crypto->digest( 'system', 'unbound-request' );
+		}
+		$this->audit->record(
+			$purpose . '_blocked',
+			$subject,
+			array(
+				'purpose' => $purpose,
+				'reason'  => $reason,
+			)
+		);
+		if ( 'origin' === $reason ) {
+			$this->audit->record(
+				'origin_denied',
+				$subject,
+				array(
+					'purpose' => $purpose,
+					'reason'  => $reason,
+				)
+			);
+		}
 	}
 
 	private function lock_session( string $session ): void {

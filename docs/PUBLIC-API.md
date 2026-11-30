@@ -1,5 +1,7 @@
 # Public verification API — 0.3.0
 
+Historical API-stage contract/evidence: that exact package was subsequently [deployed at the user's request](DEPLOYMENT-API-2026-11-30.md). Version 0.4.0 preserves these routes and adds the [transactional mail and encrypted audit infrastructure](MAIL-AUDIT.md); its current evidence is in IMPLEMENTATION-STATUS.md. Earlier statements below about the stage being undeployed describe its build-time status.
+
 Date: 2026-11-30. This stage reuses VerificationService and keeps the requested version **0.3.0**. Schema v3 and asset revision `0.3.0-public-api` distinguish it from the earlier inline-checkout package. The response envelope and flow references changed; bundled clients were updated together. Earlier live results do not qualify this API stage.
 
 ## Contract

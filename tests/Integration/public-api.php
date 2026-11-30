@@ -22,9 +22,9 @@ $reset_limits();
 update_option( 'zeg_security', array() );
 rest_get_server();
 $csrf = $sessions->csrf();
-$call = static function ( string $method, string $action, array $body = array(), ?string $csrf_override = null, string $origin = 'https://zeg.test' ) use ( &$csrf, $connection, $crypto, $limiter, $audit, $configuration, $send_policy, $screening ): WP_REST_Response {
+$call = static function ( string $method, string $action, array $body = array(), ?string $csrf_override = null, string $origin = 'https://zeg.test' ) use ( &$csrf, $connection, $crypto, $limiter, $audit, $configuration, $send_policy, $screening, $delivery ): WP_REST_Response {
 	$local_sessions = new SessionManager( $connection, $crypto, $audit );
-	$local_service  = new VerificationService( $connection, $crypto, $local_sessions, $limiter, new Zion\EmailGuard\Mail\Mailer(), $audit, $configuration, $send_policy, $screening );
+	$local_service  = new VerificationService( $connection, $crypto, $local_sessions, $limiter, $delivery, $audit, $configuration, $send_policy, $screening );
 	$controller     = new Controller( $local_sessions, $local_service, $limiter, new PublicFlows( $connection, $crypto, $local_sessions, $audit ), new ClientIp( $configuration ), new Turnstile( $configuration, $limiter, $crypto, $audit ), $audit, $crypto, $configuration );
 	$controller->routes();
 	$request = new WP_REST_Request( $method, '/zion-email-guard/v1/' . $action );

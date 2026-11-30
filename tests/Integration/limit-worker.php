@@ -15,6 +15,8 @@ if ( $limiter->hits( 'barrier:' . $kind ) < 4 ) {
 try {
 	if ( 'ordinary' === $kind ) {
 		$accepted = $limiter->allow( 'concurrent-limit', 2, 60 );
+	} elseif ( 'mail' === $kind ) {
+		$accepted = 'accepted' === $delivery->dispatch( (int) getenv( 'ZEG_MAIL_ID' ), 'concurrent-mail@example.test', '482761' )->status;
 	} elseif ( 'redemption' === $kind ) {
 		$accepted = $limiter->allow( 'turnstile-token:concurrent-synthetic-token', 1, 600 );
 	} else {

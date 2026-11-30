@@ -1,8 +1,18 @@
-# Implementation status — 0.3.0
+# Implementation status — 0.4.0
 
 Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 
-## Latest: public API and security stage
+## Latest: transactional mail and audit
+
+Version **0.4.0** implements the [transactional mail/audit design](MAIL-AUDIT.md): wp_mail transport abstraction, correlated one-time send claims outside transactions, accepted/failed/uncertain outcomes, interruption recovery without stored OTPs, trusted receipt extension contract, navy/emerald HTML/text templates, English/Romanian mail and protected branding/preview/dummy tests. Schema v4 adds encrypted recipients, chain head and authenticated occurrence counters (12 tables), richer signed audit context, masked search/export and audited reveals, bounded retention anchors and recipient key rotation.
+
+Database matrix: **295 assertions per PHP version** (46 WordPress, 3 migration, 115 public API/security, 60 mail/audit, 29 WooCommerce, 13 Blocks, 29 diagnostics), Linux PHP 8.2.36 / 8.4.28 / 8.5.13, WordPress 7.1.5, WooCommerce 11.3.1, MariaDB 11.4.13. Mail tests include four-process duplicate claims, false/exception/interrupted/lost-finalization outcomes, cancellation during transport, multipart hooks, no unrelated-mail capture, injection/redaction, trusted receipt boundaries, key rotation, v3 audit migration, tampering and retained-prefix integrity. They use only synthetic/intercepted mail.
+
+PHPUnit: **15 tests / 37 assertions** passed on Windows PHP 8.2.17 / 8.4.14 and Linux PHP 8.5.13, plus WSL PHP 8.4.27 aggregate. Composer strict validation, PHP lint, PHPCS, PHPStan level 5 and ESLint passed. npm ci with a new task-local cache passed and audit reported zero vulnerabilities. The final HTTPS Chromium run passed **all 9 tests**: API, guest/authenticated Blocks, classic, session-report permissions, Romanian mobile modal, administrative mail/audit permissions/CSRF/preview/dummy-test/reveal/export, and two controlled Turnstile cases. Browser's earlier infrastructure interruption was an isolated HTTPS container stop; only the final complete run is counted.
+
+The previously committed 0.3.0 API stage was deployed at the user's explicit request; [deployment evidence](DEPLOYMENT-API-2026-11-30.md) records its exact archive and healthy migrated state. Version 0.4.0 deployment evidence is added after installation. Real provider delivery receipt adapters, broad email-client/SMTP combinations, multi-node restore/load benchmarks and independent cryptographic review remain unqualified. Default transport acceptance never claims inbox delivery. No payment/order submission is part of this stage.
+
+## Earlier: public API and security stage
 
 The requested version remains **0.3.0**. Schema v3 adds the ninth table (hashed public selectors) and cumulative flow failure/resend/cancel state. [PUBLIC-API.md](PUBLIC-API.md) specifies all endpoints, strict schemas, structured errors/no-store headers, session isolation, atomic multi-dimensional quotas, explicit trusted proxies, local domain/IDN/DNS screening and optional Turnstile. Settings and Site Health cover operational prerequisites; stored provider secrets are encrypted and excluded from public output. New asset revision and package suffix distinguish this stage from the previous 0.3.0 inline package.
 

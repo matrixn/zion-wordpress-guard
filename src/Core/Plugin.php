@@ -48,12 +48,14 @@ final class Plugin {
 			$c->set( SessionManager::class, static fn( Container $c ) => new SessionManager( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ) );
 			$c->set( Logger::class, static fn( Container $c ) => new Logger( $c->get( Connection::class ) ) );
 			$c->set( Mailer::class, static fn() => new Mailer() );
+			$c->set( \Zion\EmailGuard\Audit\Recipients::class, static fn( Container $c ) => new \Zion\EmailGuard\Audit\Recipients( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ) );
+			$c->set( \Zion\EmailGuard\Mail\DeliveryEngine::class, static fn( Container $c ) => new \Zion\EmailGuard\Mail\DeliveryEngine( $c->get( Connection::class ), $c->get( Mailer::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ) ) );
 			$c->set( ClientIp::class, static fn( Container $c ) => new ClientIp( $c->get( Configuration::class ) ) );
 			$c->set( SendPolicy::class, static fn( Container $c ) => new SendPolicy( $c->get( Limiter::class ), $c->get( Configuration::class ), $c->get( Logger::class ) ) );
 			$c->set( EmailScreening::class, static fn( Container $c ) => new EmailScreening( $c->get( Configuration::class ), new NativeDnsResolver(), $c->get( Logger::class ) ) );
 			$c->set( PublicFlows::class, static fn( Container $c ) => new PublicFlows( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Logger::class ) ) );
 			$c->set( Turnstile::class, static fn( Container $c ) => new Turnstile( $c->get( Configuration::class ), $c->get( Limiter::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ) );
-			$c->set( VerificationService::class, static fn( Container $c ) => new VerificationService( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Mailer::class ), $c->get( Logger::class ), $c->get( Configuration::class ), $c->get( SendPolicy::class ), $c->get( EmailScreening::class ) ) );
+			$c->set( VerificationService::class, static fn( Container $c ) => new VerificationService( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Logger::class ), $c->get( Configuration::class ), $c->get( SendPolicy::class ), $c->get( EmailScreening::class ) ) );
 			$c->set( Guard::class, static fn( Container $c ) => new Guard( $c->get( VerificationService::class ) ) );
 			$c->set( HealthCheck::class, static fn( Container $c ) => new HealthCheck( $c->get( Connection::class ), $c->get( Configuration::class ), $c->get( Crypto::class ) ) );
 			$c->set( Retention::class, static fn( Container $c ) => new Retention( $c->get( Connection::class ), $c->get( Configuration::class ) ) );
@@ -63,6 +65,7 @@ final class Plugin {
 			$registry = new IntegrationRegistry();
 			$registry->register(
 				new ClientAssets(),
+				new \Zion\EmailGuard\Admin\MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) ),
 				new Registration( $c->get( Guard::class ) ),
 				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ) ),
 				new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
@@ -71,6 +74,30 @@ final class Plugin {
 				$c->get( Retention::class ),
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )
 			);
+			add_action( 'zeg_cleanup', array( $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), 'recover' ), 5 );
+			if ( defined( 'WP_CLI' ) && WP_CLI ) {
+				\WP_CLI::add_command(
+					'zion-email-guard audit-check',
+					function () use ( $c ): void {
+						$cursor = 0;
+						do {
+							$result = $c->get( Logger::class )->integrity( $cursor );
+							if ( ! $result['valid'] || ( ! $result['complete'] && $result['cursor'] <= $cursor ) ) {
+								\WP_CLI::error( 'Audit integrity failure.' );
+							}
+							$cursor = $result['cursor'];
+						} while ( ! $result['complete'] );
+						\WP_CLI::success( 'Signed audit chain valid. Legacy unsigned entries are outside this guarantee.' );
+					}
+				);
+				\WP_CLI::add_command(
+					'zion-email-guard rotate-recipients',
+					function () use ( $c ): void {
+						$count = $c->get( \Zion\EmailGuard\Audit\Recipients::class )->rotate();
+						\WP_CLI::success( 'Re-encrypted recipients in bounded batch: ' . $count . '. Repeat until zero, retaining old keys.' );
+					}
+				);
+			}
 			if ( class_exists( 'WooCommerce' ) ) {
 				$registry->register( new Checkout( $c->get( Guard::class ) ), new BlocksGate( $c->get( Guard::class ) ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ), new JourneyDashboard( $c->get( Journeys::class ) ) );
 			}

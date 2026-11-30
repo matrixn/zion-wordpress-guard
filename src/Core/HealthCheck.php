@@ -15,6 +15,7 @@ final class HealthCheck {
 		$config = $this->configuration;
 		$policy = $config->security();
 		$checks = array(
+			'recipient_crypto' => ( new \Zion\EmailGuard\Audit\Recipients( $this->connection, $this->crypto, new \Zion\EmailGuard\Audit\Logger( $this->connection ) ) )->ready(),
 			'php'              => version_compare( PHP_VERSION, '8.2', '>=' ),
 			'https'            => 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME ),
 			'schema'           => (int) get_option( 'zeg_schema_version', 0 ) === Migrations::VERSION,
@@ -22,7 +23,7 @@ final class HealthCheck {
 			'dns_config'       => ! $policy['dns_check'] || function_exists( 'dns_get_record' ),
 			'turnstile_config' => 'disabled' === $policy['turnstile_mode'] || ( '' !== $policy['turnstile_site_key'] && $this->secret_available() ),
 		);
-		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles' ) as $name ) {
+		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts' ) as $name ) {
 			$checks[ 'table_' . $name ] = 'InnoDB' === $this->connection->db->get_var( $this->connection->db->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $this->connection->table( $name ) ) );
 		}
 		return $checks;
@@ -30,6 +31,12 @@ final class HealthCheck {
 
 	public function warnings(): array {
 		$warnings = array();
+		foreach ( array_merge( (array) get_option( 'active_plugins', array() ), array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) ) as $plugin ) {
+			if ( preg_match( '#(?:wp-mail-logging|email-log|post-smtp|wp-mail-smtp|fluent-smtp|fluentmail|check-email|smtp-mailer)/#i', $plugin ) ) {
+				$warnings[] = __( 'An SMTP or mail-logging integration is active. Inspect its logging/debug/queue settings: verification bodies contain transient OTPs. Exclude messages carrying X-Zeg-Message-ID from body logging and persistent queues. Detection does not mean logging is enabled; other plugins may also capture mail. Do not disable SMTP transport.', 'zion-email-guard' );
+				break;
+			}
+		}
 		if ( 'https' !== wp_parse_url( home_url(), PHP_URL_SCHEME ) || ! is_ssl() ) {
 			$warnings[] = __( 'Configure the site and WordPress HTTPS detection behind your trusted TLS terminator. Verification cookies and public requests require HTTPS; forwarded scheme headers are never trusted automatically.', 'zion-email-guard' );
 		}

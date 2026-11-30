@@ -25,7 +25,8 @@ $audit         = new Logger( $connection );
 $configuration = new Zion\EmailGuard\Settings\Configuration();
 $send_policy   = new Zion\EmailGuard\RateLimiting\SendPolicy( $limiter, $configuration, $audit );
 $screening     = new Zion\EmailGuard\Verification\EmailScreening( $configuration, new Zion\EmailGuard\Verification\NativeDnsResolver(), $audit );
-$service       = new VerificationService( $connection, $crypto, $sessions, $limiter, new Mailer(), $audit, $configuration, $send_policy, $screening );
+$delivery      = new Zion\EmailGuard\Mail\DeliveryEngine( $connection, new Mailer(), $crypto, $audit, new Zion\EmailGuard\Audit\Recipients( $connection, $crypto, $audit ) );
+$service       = new VerificationService( $connection, $crypto, $sessions, $limiter, $delivery, $audit, $configuration, $send_policy, $screening );
 $public_flows  = new Zion\EmailGuard\Verification\PublicFlows( $connection, $crypto, $sessions, $audit );
 $turnstile     = new Zion\EmailGuard\Integrations\Turnstile\Turnstile( $configuration, $limiter, $crypto, $audit );
 $api           = new Zion\EmailGuard\REST\Controller( $sessions, $service, $limiter, $public_flows, new Zion\EmailGuard\Security\ClientIp( $configuration ), $turnstile, $audit, $crypto, $configuration );
@@ -40,7 +41,7 @@ $assert        = static function ( bool $condition, string $message ) use ( &$as
 // Capture test mail only in process memory. No messages/codes are printed or stored.
 $last_code = '';
 $mail_hook = static function ( $preempt, array $mail ) use ( &$last_code ) {
-	preg_match( '/\b([0-9]{6})\b/', $mail['message'], $matches );
+	preg_match( '/>([0-9]{6})<\//', $mail['message'], $matches );
 	$last_code = $matches[1] ?? '';
 	return true;
 };

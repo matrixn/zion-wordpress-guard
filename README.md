@@ -6,7 +6,7 @@ Standalone WordPress and WooCommerce email ownership verification by [Zion3D](ht
 
 | Property | Value |
 | --- | --- |
-| Version | 0.3.0 |
+| Version | 0.4.0 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -18,9 +18,11 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 ## Implemented
 
 - Modular PSR-4 bootstrap, constructor injection, lazy container, integration registry, activation/deactivation, schema migrations, centralized failure handling and health checks.
-- Nine prefixed InnoDB tables: flows, challenge generations, proofs, mail attempts, audit events, rate counters, anonymous sessions, pseudonymous checkout diagnostics and hashed public flow selectors. Security decisions use database transactions and locks, never cache or transients.
+- Twelve prefixed InnoDB tables: flows, challenge generations, proofs, mail attempts, audit events, rate counters, anonymous sessions, pseudonymous checkout diagnostics, hashed public flow selectors, encrypted recipients, audit head and occurrence counters. Security decisions use database transactions and locks, never cache or transients.
 - Six-digit CSPRNG OTPs, keyed HMAC storage, ten-minute challenges, five attempts, one-time challenge consumption, generation replacement, session/email/purpose binding and 15-minute verification proofs.
-- Secure HttpOnly SameSite=Strict one-hour session cookie; HTTPS required. Same-origin REST requests and session-bound CSRF tokens. No OTP/email/IP plaintext stored in plugin tables.
+- Secure HttpOnly SameSite=Strict one-hour session cookie; HTTPS required. Same-origin REST requests and session-bound CSRF tokens. No plaintext OTP or raw IP is stored; recipient addresses are encrypted, with masked list views and audited administrative reveals.
+- Transactional send reservations, network calls outside transactions, explicit accepted/failed/uncertain outcomes, interrupted-send recovery without OTP resends, correlated message IDs, responsive HTML/text templates, English/Romanian copy, branding and permission/nonce/rate-protected preview/test tools. See [mail and audit](docs/MAIL-AUDIT.md).
+- Append-only HMAC-linked audit events with bounded context, exact aggregate abuse counters, cursor-based integrity checks, masked search/export, encrypted recipient key rotation and safe prefix retention. SMTP/logging conflict warnings identify settings to review without changing other plugins.
 - Independent recipient hourly/daily, IP, session, purpose, distinct-recipient and site-wide budgets, 60-second cooldown, three resends and five invalid codes per flow across generations. HTTP 429 includes Retry-After. Site mail uses `wp_mail`; no paid service needed. Accepted mail does not mean delivered mail.
 - Public REST bootstrap/request/verify/resend/status/change-email/cancel API, strict schemas and no-store responses. Public selectors are session/generation-bound and differ from database IDs. See the [complete API contract](docs/PUBLIC-API.md), including the structured response envelope and compatibility aliases.
 - Explicit trusted-proxy configuration with validated client-IP extraction, IPv6 /64 budgets, local domain allow/deny/disposable screening and optional DNS routing checks. Optional Turnstile validates hostname/action/time and prevents token replay locally. Both DNS and Turnstile are disabled by default; neither proves email ownership.
@@ -62,15 +64,15 @@ npx playwright test
 
 The Docker test project is named `zeg-foundation-tests` and uses isolated MariaDB/WordPress volumes. The base profile publishes no ports; the browser profile binds HTTPS only to localhost:9443. Test credentials are public disposable fixtures. Integration tests require `https://zeg.test`; browser fixtures require the explicitly configured local HTTPS test site. Run in a fresh environment; remove only its own data with `docker compose -f tests/environment/compose.yml --profile browser down -v` after testing. It never connects to production. See [contributing](CONTRIBUTING.md).
 
-WP-CLI: `wp zion-email-guard health` and `wp zion-email-guard cleanup`.
+WP-CLI: `wp zion-email-guard health`, `wp zion-email-guard cleanup`, `wp zion-email-guard audit-check` and `wp zion-email-guard rotate-recipients` (bounded batches; see key-management documentation).
 
-Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.3.0-public-api.zip`. The suffix preserves the earlier live 0.3.0 ZIP; metadata stays 0.3.0 as requested, with a new asset cache revision for the API envelope. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. Browser tests bind HTTPS only to localhost:9443; synthetic OTPs are installed only as keyed hashes through guarded CLI fixtures, never through a product endpoint.
+Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.4.0.zip`. Earlier exact release archives are retained. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. Browser tests bind HTTPS only to localhost:9443; synthetic OTPs are installed only as keyed hashes through guarded CLI fixtures, never through a product endpoint.
 
 ## Scope and limits
 
 Administrative user provisioning, direct third-party `wp_insert_user()` calls, custom registration APIs, social login, multisite, order-pay, express wallets and subscription renewals require explicit adapters and acceptance tests. No universal low-level pre-insert WordPress veto is claimed. Default privileged WordPress REST user creation retains WordPress capability checks. Checkout proofs are reusable for 15 minutes to support checkout retries; registration proofs are consumed once. There is no permanent verified flag on user accounts.
 
-Turnstile is implemented but remains disabled until configured. Provider tests use controlled responses and a fake browser SDK; a live Cloudflare account/CSP deployment is not certified. DNS does not perform SMTP mailbox probing. SMTPUTF8 local parts remain unsupported, and the disposable-domain starter list is intentionally limited. Advanced audit search/export, privacy exporter/eraser, broader mail-provider qualification and a broad compatibility/payment matrix remain future work. The inline portal depends on native contact selectors and WooCommerce stores; requalify these after upgrades. Deactivation/uninstall preserve records.
+Turnstile is implemented but remains disabled until configured. Provider tests use controlled responses and a fake browser SDK; a live Cloudflare account/CSP deployment is not certified. DNS does not perform SMTP mailbox probing. SMTPUTF8 local parts remain unsupported, and the disposable-domain starter list is intentionally limited. Audit recipient search and bounded masked export are implemented; advanced filtering, privacy exporter/eraser, real provider receipt adapters and a broad compatibility/payment/mail-client matrix remain future work. The inline portal depends on native contact selectors and WooCommerce stores; requalify these after upgrades. Deactivation/uninstall preserve records. Local audit integrity cannot defeat an administrator with database access and application keys.
 
 See [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT-MODEL.md), [roadmap](docs/ROADMAP.md), [security policy](SECURITY.md) and [changelog](CHANGELOG.md).
 

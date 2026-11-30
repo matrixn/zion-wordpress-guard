@@ -19,5 +19,5 @@ $assert( 4 === (int) $row['failed_attempts'] && 1 === (int) $row['resends'], 'Up
 $assert( 0 === (int) $row['cancelled'] && $count === (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$flows`" ), 'Upgrade preserves legacy flows.' );
 ( new Zion\EmailGuard\Database\Migrations( $connection ) )->migrate();
 $row = $connection->row( $wpdb->prepare( "SELECT * FROM `$flows` WHERE id=%s", $migration_flow_id ) );
-$assert( 4 === (int) $row['failed_attempts'] && 3 === (int) get_option( 'zeg_schema_version' ), 'Migration is idempotent and records version three.' );
+$assert( 4 === (int) $row['failed_attempts'] && Zion\EmailGuard\Database\Migrations::VERSION === (int) get_option( 'zeg_schema_version' ), 'Migration is idempotent and records current schema version.' );
 WP_CLI::success( 'Security migration: ' . $assertions . ' assertions passed.' );

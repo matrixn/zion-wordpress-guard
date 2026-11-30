@@ -1,12 +1,20 @@
 # Architecture
 
+## Current mail/audit extension (0.4.0, schema v4)
+
+Mail now composes EmailTemplate → EmailSender/Mailer → MailTransport/WordPressTransport. DeliveryEngine owns durable pending/sending/outcome reservations and provider-receipt transitions; transport runs outside transactions. VerificationService activates only a current accepted generation. Unknown transport results never authorize proof and recovery never stores/rebuilds an OTP. See [MAIL-AUDIT.md](MAIL-AUDIT.md) for state transitions and failure recovery.
+
+Three additional tables bring the total to twelve: recipients (keyed lookup, AES-GCM ciphertext/key ID, mask, activity timestamp), audit_head (serialized chain head and retained prefix anchor), audit_counts (indexed event reference, exact occurrence count and HMAC). Audit rows gain safe context and chain MAC fields; deliveries gain generation/message/recipient/purpose/outcome fields. Explicit ALTERs upgrade older schemas. Legacy audit entries are marked unsigned, not silently re-signed. Application-only append behavior excludes controlled prefix retention.
+
+Recipients are now encrypted where needed for delivery investigation; earlier statements below about storing hashes only describe previous stages. Network retries require a new OTP generation, never a plaintext outbox. Administrative search/reveal/export/preview/test are bounded, nonce/capability/rate protected. CLI integrity scanning and bounded recipient-key rotation are operational services. Audit integrity, counter serialization and encryption are separate from OTP authorization.
+
 ## Composition and boundaries
 
 `zion-email-guard.php` guards direct access, defines version metadata, loads PSR-4 classes and registers lifecycle hooks. `Core/Plugin` composes services in a lazy `Container`; `IntegrationRegistry` registers `Contracts/Integration` implementations. WordPress alone is supported structurally; WooCommerce hooks are installed only when its class exists. No framework or external service is required.
 
 Core owns lifecycle, health and safe error responses. Database owns checked queries, transactions and migrations. Security owns domain-separated HMAC and the fail-closed guard. Verification owns email normalization, challenge state and proofs. Sessions, RateLimiting, Mail and Audit provide focused infrastructure. REST validates origin, CSRF and payload types. Frontend/Templates/Assets render the widget. Settings/Admin own capability-protected options and bounded audit display. Privacy owns retention/policy content. CLI exposes operational commands. Turnstile provides optional provider validation; Languages documents remaining translation work.
 
-## Data model (schema version 3)
+## Data model (schema version 4)
 
 All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The migration obtains a per-prefix advisory lock, verifies engines and records its version only after successful completion. DDL is resumable, not transactional. V2 adds diagnostics; v3 adds public selector storage and explicit flow-column ALTERs. Existing challenge history backfills cumulative failures/resends in 500-flow batches; a retry while the version is incomplete resumes this work. Future structural changes require explicit migration SQL, rather than editing CREATE IF NOT EXISTS for an existing table.
 
@@ -16,13 +24,16 @@ All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The
 | flows | Internal ID, session/email hashes, purpose/generation/expiry, cumulative failed attempts, resend count, cancellation |
 | challenges | Composite flow/generation key, HMAC OTP, attempts, pending/consumed state, expiry |
 | proofs | Flow key, session/email/purpose binding, expiry, consumed state |
-| deliveries | Attempt ID, flow ID, pending/accepted/failed, timestamp; no address/body |
-| audit | Allowlisted event, pseudonymous subject hash, UTC timestamp |
+| deliveries | Attempt ID, flow/generation, unique message ID, keyed recipient, purpose, pending/sending/accepted/failed/uncertain or trusted provider outcome, timestamps; no body |
+| audit | Allowlisted event/severity/reason/context, actor/user and request pseudonym, UTC time, preceding hash and entry HMAC; legacy entries unsigned |
 | limits | HMAC bucket key, atomic hit count, expiry |
 | journeys | Hashed verification session, first-touch cart/checkout/email-entry/mail/verification/submission times, indexed last activity; diagnostics only |
 | handles | Keyed hash of random public selector, internal flow binding, session/generation and indexed expiry; never an authorization credential |
+| recipients | Keyed email lookup, AES-GCM ciphertext and key ID, masked display and activity timestamp |
+| audit_head | Locked chain tail and retained prefix anchor |
+| audit_counts | Exact aggregated-event occurrences, indexed event reference and authenticated counter |
 
-Binding indexes support proof/flow lookups. Expiry/created indexes support bounded hourly deletion (500 rows/table/run); heavy sites must schedule additional cleanup. No foreign keys: records expire independently; IDs do not authorize anything on their own. Audit/dashboard reads are capped at 50 records. No raw email is persisted, so mail retries require a new request supplying the address.
+Binding indexes support proof/flow/correlation/recipient lookups. Expiry/created indexes support bounded hourly deletion (500 rows/table/run); heavy sites must schedule additional cleanup. No foreign keys: records expire independently; IDs do not authorize anything on their own. Administrative lists show 50 records, exports cap at 500. No plaintext email or mail body is persisted; recipient ciphertext is available only through audited administrative access. Mail retries require a fresh request/code generation.
 
 ## Verification transitions
 

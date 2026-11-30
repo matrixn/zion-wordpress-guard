@@ -1,5 +1,7 @@
 # Contributing
 
+Mail/audit changes must run `tests/Integration/mail-audit.php` in the fresh isolated site. It covers transport claims/failures/interruption, four-worker duplicate requests, cancellation during transport, redaction/injection, provider-receipt trust, encryption/rotation and independent audit tamper/retention/migration fixtures. `tests/Browser/mail-audit.spec.mjs` covers administrative permissions, nonce rejection, dummy preview/test and masked reveal/export. No fixture may send real mail or persist a real OTP. Keep provider mocks and test keys out of release ZIPs.
+
 Read AGENTS.md before changing code. Keep changes small and scoped, use constructor injection and PSR-4 names, and retain PHP 8.2 syntax compatibility. Run the Composer checks and ESLint before committing. Lockfiles belong in Git; vendor, node_modules, credentials, mail contents and runtime database files do not.
 
 Tests must exercise security outcomes: replay denial, email/session/purpose binding, expiry, attempt exhaustion, persistent rate limits, SQL failures and concurrency. Do not replace transactional integration tests with mocks that merely reproduce the implementation.
