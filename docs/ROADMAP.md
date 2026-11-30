@@ -1,5 +1,12 @@
 # Roadmap
 
+## 0.6.0 verification interface
+
+- [x] Shared themed modal, inline and full-viewport modes with a configurable activation policy and explicit OTP dispatch.
+- [x] Accessible segmented code entry, timer metadata, server-side email abandonment and browser regressions.
+- [x] Local card/express gateway contract checks against native Blocks and both WooCommerce order stores.
+- [ ] Live-provider test accounts, native wallet presentations and physical mobile/assistive-technology matrix.
+
 ## 0.5.0 integration stage
 
 - [x] Final insertion authorization, audited provisioning, registration SDK and signed customer identity.

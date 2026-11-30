@@ -38,6 +38,31 @@ if ( 'info' === $operation ) {
 	update_option( 'woocommerce_checkout_page_id', (int) get_option( 'zeg_test_classic' ) );
 } elseif ( 'classic-off' === $operation ) {
 	update_option( 'woocommerce_checkout_page_id', (int) get_option( 'zeg_test_checkout' ) );
+} elseif ( 'interface-inline' === $operation ) {
+	update_option( 'users_can_register', 1 );
+	update_option(
+		'zeg_frontend',
+		array(
+			'mode'          => 'inline',
+			'trigger'       => 'manual',
+			'auto_verify'   => true,
+			'otp_length'    => 8,
+			'show_attempts' => true,
+		)
+	);
+} elseif ( 'interface-page' === $operation ) {
+	update_option(
+		'zeg_frontend',
+		array(
+			'mode'       => 'page',
+			'trigger'    => 'submit',
+			'escape'     => false,
+			'auto_close' => false,
+		)
+	);
+} elseif ( 'interface-default' === $operation ) {
+	delete_option( 'zeg_frontend' );
+	update_option( 'users_can_register', 0 );
 } elseif ( 'reset-limits' === $operation ) {
 	$table = $wpdb->prefix . 'zeg_limits';
 	$wpdb->query( "DELETE FROM `$table`" );
@@ -68,7 +93,8 @@ if ( 'info' === $operation ) {
 	$generation = (int) $wpdb->get_var( $wpdb->prepare( "SELECT generation FROM `$flows` WHERE id=%s", $flow_id ) );
 	$crypto     = new Zion\EmailGuard\Security\Crypto( wp_salt( 'auth' ) );
 	// Known synthetic fixture only: database still stores exclusively a keyed hash.
-	$hash = $crypto->digest( 'otp:' . $flow_id . ':' . $generation, '123456' );
+	$test_code = 8 === ( new Zion\EmailGuard\Settings\Configuration() )->frontend()['otp_length'] ? '12345678' : '123456';
+	$hash      = $crypto->digest( 'otp:' . $flow_id . ':' . $generation, $test_code );
 	if ( 1 !== $wpdb->query( $wpdb->prepare( "UPDATE `$challenges` SET otp_hash=%s WHERE flow_id=%s AND generation=%d AND consumed=0", $hash, $flow_id, $generation ) ) ) {
 		throw new RuntimeException( 'Fixture challenge not found.' ); }
 } elseif ( 'expire' === $operation ) {

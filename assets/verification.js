@@ -1,33 +1,32 @@
-/* Zion Email Guard: secrets stay in memory, never in URLs or browser storage. */
+/* Attach to the actual registration address when WordPress or WooCommerce owns the form. */
 document.querySelectorAll('.zeg-widget').forEach((widget) => {
-  const email = widget.querySelector('.zeg-email');
-  const otp = widget.querySelector('.zeg-otp');
-  const status = widget.querySelector('.zeg-status');
-  const send = widget.querySelector('.zeg-send');
-  const verify = widget.querySelector('.zeg-verify');
-  let flow = '';
-  const { request } = window.ZionEmailGuard.createClient(widget.dataset.endpoint);
-  const busy = (value) => { send.disabled = value; verify.disabled = value; };
-  email.addEventListener('input', () => { flow = ''; status.textContent = ''; });
-  send.addEventListener('click', async () => {
-    if (!email.value || !email.checkValidity()) { email.reportValidity(); return; }
-    busy(true);
-    flow = '';
-    try {
-      flow = (await request('challenge', { email: email.value, purpose: widget.dataset.purpose })).flow;
-      status.textContent = 'Code sent. Check your inbox. You can request another code after 60 seconds.';
-    } catch (error) { status.textContent = error.message; }
-    finally { busy(false); }
+  const { mount, element, t } = window.ZionEmailGuardUI;
+  const form = widget.closest('form');
+  const native = form?.querySelector('input[type="email"][name="user_email"], input[type="email"][name="email"], #billing_email');
+  const field = native || element('input', { type: 'email', autocomplete: 'email', maxlength: '254', class: 'zeg-email' });
+  if (native) {
+    const row = field.closest('p, .form-row, .login-field');
+    (row && row !== form ? row : field).insertAdjacentElement('afterend', widget);
+  } else {
+    const label = element('label', {}, t('Email address'));
+    label.append(field);
+    widget.append(label);
+  }
+  const settings = JSON.parse(widget.dataset.settings);
+  mount(widget, field, {
+    settings, endpoint: widget.dataset.endpoint, purpose: widget.dataset.purpose, submitRoot: native ? form : undefined,
+    onValidity(valid) {
+      if (!native) return;
+      form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((button) => {
+        if (valid) {
+          if (button.dataset.zegLocked === 'true') button.removeAttribute('aria-disabled');
+          delete button.dataset.zegLocked;
+        } else if (!button.hasAttribute('aria-disabled')) {
+          button.dataset.zegLocked = 'true';
+          button.setAttribute('aria-disabled', 'true');
+        }
+      });
+    },
   });
-  verify.addEventListener('click', async () => {
-    if (!flow) { status.textContent = 'Request a code first.'; return; }
-    busy(true);
-    try {
-      await request('verify', { flow, otp: otp.value });
-      otp.value = '';
-      flow = '';
-      status.textContent = 'Email verified. Continue with the same email address within 15 minutes.';
-    } catch (error) { status.textContent = error.message; }
-    finally { busy(false); }
-  });
+  widget.querySelectorAll('.zeg-recovery').forEach((note) => { note.hidden = true; });
 });

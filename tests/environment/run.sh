@@ -18,6 +18,7 @@ wp plugin get woocommerce --field=version
 wp option update woocommerce_custom_orders_table_enabled "${ZEG_HPOS:-yes}"
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/woocommerce.php --use-include
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/checkout-payments.php --use-include
+wp --require=/var/www/html/wp-content/plugins/zion-email-guard/tests/Integration/fixtures/payment-gateways.php eval-file wp-content/plugins/zion-email-guard/tests/Integration/checkout-payment-sandbox.php --use-include
 wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/blocks.php --use-include
 wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/journeys.php --use-include
 # Leaves the isolated environment available for diagnosis. Remove only this project via docker compose down -v.

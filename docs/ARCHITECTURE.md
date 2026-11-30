@@ -2,6 +2,8 @@
 
 Schema v5 adds WooCommerce cart binding and one-time submission/account claims to the proofs table. Registration consumes its proof at the final WordPress insertion boundary. Verified customer identity is a versioned, authenticated user metadata record. The account and checkout policy, supported Store API contexts and classic fallback are defined in [INTEGRATIONS.md](INTEGRATIONS.md).
 
+Version 0.6.0 keeps schema v5 and shares a DOM verification component across registration, classic checkout and Checkout Blocks. The Blocks adapter uses the existing validation and checkout data stores. VerificationService remains authoritative for generation, deadlines, attempt quotas and email abandonment. [Frontend settings and behavior](FRONTEND.md)
+
 ## Current mail/audit extension (0.4.0, schema v4)
 
 Mail now composes EmailTemplate → EmailSender/Mailer → MailTransport/WordPressTransport. DeliveryEngine owns durable pending/sending/outcome reservations and provider-receipt transitions; transport runs outside transactions. VerificationService activates only a current accepted generation. Unknown transport results never authorize proof and recovery never stores/rebuilds an OTP. See [MAIL-AUDIT.md](MAIL-AUDIT.md) for state transitions and failure recovery.

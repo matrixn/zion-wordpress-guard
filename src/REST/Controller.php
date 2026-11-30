@@ -32,6 +32,7 @@ final class Controller implements Integration {
 		'verify'       => array( 'flow', 'otp' ),
 		'resend'       => array( 'flow', 'email' ),
 		'email'        => array( 'flow', 'email' ),
+		'abandon'      => array( 'email', 'purpose' ),
 		'verification' => array( 'flow' ),
 		'status'       => array( 'email', 'purpose' ),
 	);
@@ -95,7 +96,7 @@ final class Controller implements Integration {
 			if ( 'purpose' === $field ) {
 				$args[ $field ]['enum'] = array( 'registration', 'checkout' );
 			} elseif ( 'flow' === $field || 'otp' === $field ) {
-				$args[ $field ]['pattern'] = 'flow' === $field ? '^[a-f0-9]{64}$' : '^[0-9]{6}$';
+				$args[ $field ]['pattern'] = 'flow' === $field ? '^[a-f0-9]{64}$' : '^[0-9]{6,8}$';
 			}
 		}
 		if ( in_array( $action, array( 'request', 'challenge', 'resend', 'email', 'verify' ), true ) ) {
@@ -169,6 +170,10 @@ final class Controller implements Integration {
 				$this->verification->cancel( $flow['id'], (int) $flow['generation'] );
 				return $this->success( 'zeg_cancelled', array( 'verified' => false ) );
 			}
+			if ( 'abandon' === $action ) {
+				$this->verification->abandon_email( $params['email'], $params['purpose'] );
+				return $this->success( 'zeg_abandoned', array( 'verified' => false ) );
+			}
 			$purpose = $flow ? $flow['purpose'] : Email::purpose( $params['purpose'] );
 			$this->turnstile->enforce( $purpose, $session, $ip, $params['turnstile_token'] ?? '' );
 			if ( 'verify' === $action ) {
@@ -178,7 +183,8 @@ final class Controller implements Integration {
 				$this->limiter->enforce( 'verify-ip:' . $ip_key, $policy['verify_ip_window'], 600 );
 				if ( ! $this->verification->verify( $flow['id'], $params['otp'], (int) $flow['generation'] ) ) {
 					$this->limiter->allow( 'failed-ip:' . $ip_key, 100000, 3600 );
-					return $this->error( 'zeg_invalid_verification', __( 'The code is invalid, expired or unavailable. Request a new code if needed.', 'zion-email-guard' ), 403 );
+					$current = $this->flows->resolve( $params['flow'] );
+					return $this->error( 'zeg_invalid_verification', __( 'The code is invalid, expired or unavailable. Request a new code if needed.', 'zion-email-guard' ), 403, 0, array( 'remaining_attempts' => max( 0, $policy['failures'] - (int) $current['failed_attempts'] ) ) );
 				}
 				if ( 'checkout' === $purpose && $this->identity && get_current_user_id() > 0 ) {
 					$this->identity->remember_verified_hash( get_current_user_id(), $flow['email_hash'] );
@@ -191,16 +197,26 @@ final class Controller implements Integration {
 					)
 				);
 			}
-			$id = match ( $action ) {
-				'resend' => $this->verification->resend( $flow, $params['email'], $ip ),
-				'email' => $this->verification->change_email( $flow, $params['email'], $ip ),
-				default => $this->verification->issue( $params['email'], $purpose, $ip ),
+			$generation_info = null;
+			$id              = match ( $action ) {
+				'resend' => $this->verification->resend( $flow, $params['email'], $ip, $generation_info ),
+				'email' => $this->verification->change_email( $flow, $params['email'], $ip, $generation_info ),
+				default => $this->verification->issue( $params['email'], $purpose, $ip, null, $generation_info ),
 			};
+			$handle = $this->flows->create( $id, $generation_info['generation'] );
+			$issued = $this->flows->resolve( $handle );
+			$expiry = (int) strtotime( $issued['expires_at'] . ' UTC' );
 			return $this->success(
 				'zeg_verification_requested',
 				array(
-					'flow'       => $this->flows->create( $id ),
-					'expires_in' => 600,
+					'flow'               => $handle,
+					'expires_in'         => max( 0, $expiry - time() ),
+					'server_time'        => time(),
+					'expires_at'         => $expiry,
+					'resend_at'          => $expiry - 600 + $policy['cooldown'],
+					'remaining_resends'  => max( 0, $policy['resends'] - (int) $issued['resends'] ),
+					'remaining_attempts' => max( 0, $policy['failures'] - (int) $issued['failed_attempts'] ),
+					'otp_length'         => $generation_info['otp_length'],
 				),
 				202
 			);

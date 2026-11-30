@@ -4,11 +4,11 @@
 
 Standalone WordPress and WooCommerce email ownership verification by [Zion3D](https://zion3d.ro).
 
-Version 0.5.0 is active on zion3d.ro with Strict checkout and verification on every submission. The deployment record identifies the installed archive and live checks. [Deployment record](docs/DEPLOYMENT-0.5.0-2026-11-30.md)
+Version 0.6.0 introduces a shared verification interface for registration and checkout. Configure it in **Settings → Zion Verification Interface**. [Frontend behavior and settings](docs/FRONTEND.md)
 
 | Property | Value |
 | --- | --- |
-| Version | 0.5.0 |
+| Version | 0.6.0 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -21,7 +21,7 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 
 - Modular PSR-4 bootstrap, constructor injection, lazy container, integration registry, activation/deactivation, schema migrations, centralized failure handling and health checks.
 - Twelve prefixed InnoDB tables: flows, challenge generations, proofs, mail attempts, audit events, rate counters, anonymous sessions, pseudonymous checkout diagnostics, hashed public flow selectors, encrypted recipients, audit head and occurrence counters. Security decisions use database transactions and locks, never cache or transients.
-- Six-digit CSPRNG OTPs, keyed HMAC storage, ten-minute challenges, five attempts, one-time challenge consumption, generation replacement, session/email/purpose binding and 15-minute verification proofs.
+- Configurable six- to eight-digit CSPRNG OTPs (six by default), keyed HMAC storage, ten-minute challenges, five attempts, one-time challenge consumption, generation replacement, session/email/purpose binding and 15-minute verification proofs.
 - Secure HttpOnly SameSite=Strict one-hour session cookie; HTTPS required. Same-origin REST requests and session-bound CSRF tokens. No plaintext OTP or raw IP is stored; recipient addresses are encrypted, with masked list views and audited administrative reveals.
 - Transactional send reservations, network calls outside transactions, explicit accepted/failed/uncertain outcomes, interrupted-send recovery without OTP resends, correlated message IDs, responsive HTML/text templates, English/Romanian copy, branding and permission/nonce/rate-protected preview/test tools. See [mail and audit](docs/MAIL-AUDIT.md).
 - Append-only HMAC-linked audit events with bounded context, exact aggregate abuse counters, cursor-based integrity checks, masked search/export, encrypted recipient key rotation and safe prefix retention. SMTP/logging conflict warnings identify settings to review without changing other plugins.
@@ -29,7 +29,8 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 - Public REST bootstrap/request/verify/resend/status/change-email/cancel API, strict schemas and no-store responses. Public selectors are session/generation-bound and differ from database IDs. See the [complete API contract](docs/PUBLIC-API.md), including the structured response envelope and compatibility aliases.
 - Explicit trusted-proxy configuration with validated client-IP extraction, IPv6 /64 budgets, local domain allow/deny/disposable screening and optional DNS routing checks. Optional Turnstile validates hostname/action/time and prevents token replay locally. Both DNS and Turnstile are disabled by default; neither proves email ownership.
 - Public WordPress registration gate, WooCommerce customer-registration gate, classic checkout validation and strict Store API pre-callback gate. Authenticated customers are subject to the same billing-email checks.
-- Native Checkout Blocks integration: a server-side gate stops the Checkout block before its PHP render callback or browser initialization. Verification resumes Checkout through WooCommerce's cart-only customer endpoint and a fresh authorized page render. An inline React portal under the native email field, validation-store errors and the documented `disableCheckoutFor` action require re-verification when the contact email changes or its proof expires.
+- Native Checkout Blocks integration: a server-side gate stops the Checkout block before its PHP render callback or browser initialization. Verification resumes Checkout through WooCommerce's cart-only customer endpoint and a fresh authorized page render. A shared DOM widget under the native email field and WooCommerce validation and checkout stores govern client-side form state.
+- Modal, inline and full-viewport verification with scoped light/dark styles. A valid email blur opens confirmation by default. Visitors request the code explicitly. One semantic input supports keyboard entry, paste and one-time-code autofill.
 - Verification widget, shortcode, administrator-only health/audit screen, retention setting, Site Health, bounded cleanup, privacy-policy suggestion and WP-CLI health/cleanup commands.
 
 ## Checkout and account policies
@@ -52,7 +53,7 @@ Collection is enabled by default and can be disabled under **Settings → Zion E
 6. Checkout Blocks automatically displays the verification gate. No shortcode, page edit or theme change is required. The same checkout URL shows a contact field with a confirmation link and OTP modal. The order button remains disabled. Initial verification reloads this same URL once to safely initialize native Blocks; there is no separate confirmation page. Subsequent email changes use the modal directly below the native field without navigation. Existing completed-order thank-you pages are not gated.
 7. Review **Settings → Zion — Verification security**. Adjust shared-IP budgets and configure only the reverse proxies you actually trust. Optional DNS/Turnstile require an explicit choice; Turnstile secrets are encrypted or provided through protected server configuration. Site Health reports missing prerequisites. PHP intl enables raw internationalized email domains; punycode remains usable without it.
 
-Exclude checkout and verification routes from full-page/edge response caches. The plugin marks checkout as non-cacheable, but an upstream cache serving pages before WordPress runs must also be configured correctly. Checkout strings use WordPress translation APIs, with a bundled Romanian JSON translation. The older registration widget's JavaScript localization is pending. Do not enable mail-content/debug logging: mail delivery necessarily contains the transient plaintext code.
+Exclude checkout and verification routes from full-page and edge caches. Configure upstream caches that serve responses before WordPress runs. The shared verification interface uses WordPress translations and bundles Romanian strings. Disable message-content logging for OTP mail, which contains the transient code.
 
 ## Developer checks
 
@@ -72,11 +73,11 @@ The Docker test project is named `zeg-foundation-tests` and uses isolated MariaD
 
 WP-CLI: `wp zion-email-guard health`, `wp zion-email-guard cleanup`, `wp zion-email-guard audit-check` and `wp zion-email-guard rotate-recipients` (bounded batches; see key-management documentation).
 
-Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.5.0.zip`. Earlier exact release archives are retained. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. Browser tests bind HTTPS only to localhost:9443; synthetic OTPs are installed only as keyed hashes through guarded CLI fixtures, never through a product endpoint.
+Run `php tools/package.php` to create `build/zion-email-guard-0.6.0.zip`. The package uses the built-in PSR-4 loader and excludes development dependencies and test fixtures. Browser tests bind HTTPS only to localhost:9443 and install synthetic OTPs as keyed hashes using a guarded CLI fixture.
 
 ## Scope and limits
 
-Administrative user provisioning, direct third-party `wp_insert_user()` calls, custom registration APIs, social login, multisite, order-pay, express wallets and subscription renewals require explicit adapters and acceptance tests. No universal low-level pre-insert WordPress veto is claimed. Default privileged WordPress REST user creation retains WordPress capability checks. Checkout proofs are reusable for 15 minutes to support checkout retries; registration proofs are consumed once. There is no permanent verified flag on user accounts.
+Privileged WordPress REST user creation retains WordPress capability checks. Each fresh checkout proof has a 15-minute lifetime and can be claimed for one submission. Registration proofs are consumed once. An optional signed record lets authenticated customers reuse the same verified address for a configured period. Native express wallets remain suppressed. Qualification for custom registration APIs, social login, multisite, third-party express routes, renewals and historical platform versions is limited to the documented coverage. [Integration boundaries](docs/INTEGRATIONS.md)
 
 Turnstile is implemented but remains disabled until configured. Provider tests use controlled responses and a fake browser SDK; a live Cloudflare account/CSP deployment is not certified. DNS does not perform SMTP mailbox probing. SMTPUTF8 local parts remain unsupported, and the disposable-domain starter list is intentionally limited. Audit recipient search and bounded masked export are implemented; advanced filtering, privacy exporter/eraser, real provider receipt adapters and a broad compatibility/payment/mail-client matrix remain future work. The inline portal depends on native contact selectors and WooCommerce stores; requalify these after upgrades. Deactivation/uninstall preserve records. Local audit integrity cannot defeat an administrator with database access and application keys.
 

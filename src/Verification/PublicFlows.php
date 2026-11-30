@@ -14,15 +14,15 @@ use Zion\EmailGuard\Sessions\SessionManager;
 final class PublicFlows {
 	public function __construct( private readonly Connection $connection, private readonly Crypto $crypto, private readonly SessionManager $sessions, private readonly Logger $audit ) {}
 
-	public function create( string $flow_id ): string {
+	public function create( string $flow_id, int $generation ): string {
 		$c        = $this->connection;
 		$flows    = $c->table( 'flows' );
 		$table    = $c->table( 'handles' );
 		$session  = $this->sessions->current();
 		$handle   = $this->crypto->token();
-		$affected = $c->execute( $c->db->prepare( "INSERT INTO `$table` (handle_hash,flow_id,session_hash,generation,expires_at) SELECT %s,id,session_hash,generation,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 25 MINUTE) FROM `$flows` WHERE id=%s AND session_hash=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP()", $this->crypto->digest( 'public-flow', $handle ), $flow_id, $session ) );
+		$affected = $c->execute( $c->db->prepare( "INSERT INTO `$table` (handle_hash,flow_id,session_hash,generation,expires_at) SELECT %s,id,session_hash,generation,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 25 MINUTE) FROM `$flows` WHERE id=%s AND session_hash=%s AND generation=%d AND cancelled=0 AND expires_at>UTC_TIMESTAMP()", $this->crypto->digest( 'public-flow', $handle ), $flow_id, $session, $generation ) );
 		if ( 1 !== $affected ) {
-			throw new \RuntimeException( 'Flow reference unavailable.' );
+			throw new PublicFailure( 'zeg_flow_unavailable', __( 'Verification is unavailable or has expired. Request a new code.', 'zion-email-guard' ) );
 		}
 		return $handle;
 	}

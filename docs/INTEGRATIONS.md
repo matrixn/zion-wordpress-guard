@@ -23,4 +23,10 @@ Custom forms should complete the registration-purpose REST flow, submit their ow
 - Blocks is qualified against WooCommerce 11.3.1 only. Other versions receive a visible health warning and a classic shortcode fallback, with new-order Store API checkout blocked. The classic shortcode can also be configured manually.
 - The plugin suppresses native express payment blocks. Third-party gateway endpoints or rendering hooks have separate execution paths. Keep standalone express integrations disabled unless they are qualified with a verification adapter. Existing-order payments, callbacks, renewals, refunds and back-office order APIs are outside the new-order hooks and still require their own platform authorization.
 
-The integration harness executes WooCommerce COD and BACS after verified submissions and proves those gateways are never reached by unverified or replayed requests. Synthetic card and express requests exercise the native gateway schema boundary. Consult implementation status for the executed matrix. Card and express provider integrations require a configured sandbox for positive tests.
+The integration harness executes WooCommerce COD and BACS after verified submissions. Unverified and replayed requests never reach the gateways. Consult implementation status for the executed matrix.
+
+## Card and express payment fixture (0.6.0)
+
+The disposable test suite registers two fixture gateways before WooCommerce constructs the Store API schema. It invokes the native payment callback with card-like and express-origin payloads. For each gateway it verifies that a missing or mismatched proof produces no draft, order or gateway invocation, a valid proof admits exactly one invocation with the exact billing address, and replay produces no additional invocation. Run `tests/environment/run.sh` with HPOS enabled and disabled.
+
+This fixture uses no payment network or real instruments. The native express blocks remain suppressed and third-party standalone express routes require a separately verified adapter. Stripe, WooPayments, Apple Pay and Google Pay require a connected staging sandbox and remain unqualified. [WooPayments test mode](https://woocommerce.com/document/woopayments/testing-and-troubleshooting/testing/) · [Stripe extension testing](https://woocommerce.com/document/stripe/customer-experience/testing/)

@@ -18,6 +18,11 @@ final class Dashboard implements Integration {
 
 	public function settings(): void {
 		register_setting(
+			'zeg_frontend_settings',
+			'zeg_frontend',
+			array( 'sanitize_callback' => array( \Zion\EmailGuard\Settings\Configuration::class, 'frontend_values' ) )
+		);
+		register_setting(
 			'zeg_settings',
 			'zeg_identity_mode',
 			array(
@@ -63,6 +68,15 @@ final class Dashboard implements Integration {
 
 	public function menu(): void {
 		add_options_page( 'Zion Email Guard', 'Zion Email Guard', 'manage_options', 'zion-email-guard', array( $this, 'render' ) );
+		add_options_page( __( 'Verification interface', 'zion-email-guard' ), __( 'Zion Verification Interface', 'zion-email-guard' ), 'manage_options', 'zion-email-guard-interface', array( $this, 'interface_settings' ) );
+	}
+
+	public function interface_settings(): void {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
+		}
+		$config = ( new \Zion\EmailGuard\Settings\Configuration() )->frontend();
+		require dirname( __DIR__, 2 ) . '/templates/interface-settings.php';
 	}
 
 	public function site_health( array $tests ): array {
@@ -97,7 +111,7 @@ final class Dashboard implements Integration {
 		$c      = $this->connection;
 		$table  = $c->table( 'audit' );
 		$events = $c->db->get_results( "SELECT event,created_at FROM `$table` ORDER BY id DESC LIMIT 50", ARRAY_A );
-		echo '<div class="wrap"><h1>Zion Email Guard</h1><p>Verify first. Trust by design.</p><p>' . esc_html__( 'Version 0.5.0 — review the checkout and verified identity policies below.', 'zion-email-guard' ) . '</p><h2>' . esc_html__( 'Health', 'zion-email-guard' ) . '</h2><ul>';
+		echo '<div class="wrap"><h1>Zion Email Guard</h1><p>Verify first. Trust by design.</p><p>' . esc_html( sprintf( /* translators: %s: Plugin version. */ __( 'Version %s — review the checkout and verified identity policies below.', 'zion-email-guard' ), ZION_EMAIL_GUARD_VERSION ) ) . '</p><p><a href="' . esc_url( admin_url( 'options-general.php?page=zion-email-guard-interface' ) ) . '">' . esc_html__( 'Verification interface settings', 'zion-email-guard' ) . '</a></p><h2>' . esc_html__( 'Health', 'zion-email-guard' ) . '</h2><ul>';
 		foreach ( $this->health->inspect() as $name => $ok ) {
 			echo '<li>' . esc_html( $name ) . ': ' . esc_html( $ok ? 'OK' : 'FAIL' ) . '</li>';
 		}

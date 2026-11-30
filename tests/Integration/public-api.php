@@ -528,4 +528,46 @@ foreach ( array( array( 'deny_domains' => array( 'example.test' ) ), array( 'all
 					$reset_limits();
 					require __DIR__ . '/public-limits.php';
 					require __DIR__ . '/limit-concurrency.php';
+					$reset_limits();
+					$ui_target = array(
+						'email'   => 'frontend-policy@example.test',
+						'purpose' => 'registration',
+					);
+					update_option(
+						'zeg_frontend',
+						array(
+							'otp_length'      => 8,
+							'change_active'   => false,
+							'change_verified' => false,
+						)
+					);
+					$ui_challenge = $call( 'POST', 'request', $ui_target );
+					$ui_data      = $ui_challenge->get_data()['data'];
+					$assert( 202 === $ui_challenge->get_status() && 8 === strlen( $last_code ) && 8 === $ui_data['otp_length'], 'Configured eight-digit challenge delivers and advertises eight digits.' );
+					$assert( 3 === $ui_data['remaining_resends'] && 5 === $ui_data['remaining_attempts'] && $ui_data['expires_at'] > $ui_data['resend_at'] && $ui_data['resend_at'] > $ui_data['server_time'], 'Response includes bounded policy and server deadlines.' );
+					$assert( 403 === $call( 'POST', 'abandon', $ui_target, '' )->get_status(), 'Email change requires session CSRF.' );
+					$assert( 'zeg_change_denied' === $call( 'POST', 'abandon', $ui_target )->get_data()['code'], 'Active address policy blocks abandonment.' );
+					update_option(
+						'zeg_frontend',
+						array(
+							'otp_length'      => 6,
+							'change_verified' => false,
+						)
+					);
+					$assert(
+						200 === $call(
+							'POST',
+							'verify',
+							array(
+								'flow' => $ui_data['flow'],
+								'otp'  => $last_code,
+							)
+						)->get_status(),
+						'A previous eight-digit generation verifies after a length setting change.'
+					);
+					$assert( 'zeg_change_denied' === $call( 'POST', 'abandon', $ui_target )->get_data()['code'], 'Verified address policy prevents replacement.' );
+					delete_option( 'zeg_frontend' );
+					$assert( 200 === $call( 'POST', 'abandon', $ui_target )->get_status(), 'Allowed abandonment succeeds without issuing another OTP.' );
+					$assert( false === $call( 'POST', 'status', $ui_target )->get_data()['data']['verified'], 'Abandonment invalidates the old proof.' );
+					$assert( 'zeg_rate_limited' === $call( 'POST', 'abandon', $ui_target )->get_data()['code'], 'Repeated email changes are counted against a common server quota.' );
 					WP_CLI::success( 'Public API security: ' . $assertions . ' assertions passed.' );

@@ -1,4 +1,16 @@
-# Implementation status — 0.5.0
+# Implementation status — 0.6.0
+
+## Shared verification interface
+
+Version 0.6.0 delivers the shared registration and checkout interface. It retains schema v5 and uses the existing verification engine. The added REST route revokes the previous address without sending a code. See [settings and behavior](FRONTEND.md).
+
+The isolated card and express fixtures registered real test-only WooCommerce gateway IDs and verified that the Store API invokes their payment callback once after an exact proof, with no invocation or order persistence for absent proofs, mismatches or replay. Tests exercised both HPOS and legacy storage, including WooCommerce's bundled COD and BACS gateways. No payment provider, wallet or production order was used. [Gateway evidence and limits](INTEGRATIONS.md)
+
+The WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13 test matrix passed 352 assertions per run on PHP 8.2.36, 8.4.28 and 8.5.13 with HPOS. The same 352 assertions passed with legacy order storage on PHP 8.2.36. The WordPress, migration, API and mail suites run before WooCommerce activation. Composer strict validation, PHP syntax checks, WordPress PHPCS, PHPStan, PHPUnit (15 tests, 37 assertions on WSL PHP 8.4.27), clean-cache npm installation and ESLint passed.
+
+All 13 HTTPS Chromium 159.0.8154.6 tests passed. They cover native guest and authenticated checkout, the classic checkout guard and real unverified AJAX POST rejection, email changes and expiry, Romanian mobile copy, explicit dispatch, keyboard interaction, inline eight-digit paste and auto-verification, the full-page submit trigger, administrative permissions and controlled Turnstile behavior.
+
+Separate 320 px RTL/dark/reduced-motion keyboard smoke checks passed on Chrome 158.0.8127.38, Edge 158.0.4370.45, Firefox 159.0 and Playwright WebKit 27.2 on Windows. They verified exact address display, focus inside the modal, Escape dismissal and no email request on blur. WebKit is engine coverage. Safari on Apple hardware and system OTP autofill remain untested. A separate Chromium check with JavaScript disabled displayed the recovery message and confirmed the Checkout block did not initialize.
 
 ## Server-side integrations
 

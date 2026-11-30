@@ -28,7 +28,8 @@ final class VerificationService {
 		private readonly EmailScreening $screening
 	) {}
 
-	public function issue( string $email, string $purpose, string $ip, ?array $expected = null ): string {
+	/** @param-out array{generation: int, otp_length: int} $generation_info */
+	public function issue( string $email, string $purpose, string $ip, ?array $expected = null, ?array &$generation_info = null ): string {
 		$purpose    = Email::purpose( $purpose );
 		$session    = $this->sessions->current();
 		$email      = $this->screening->accept( $email, $session );
@@ -40,8 +41,9 @@ final class VerificationService {
 		$challenges = $c->table( 'challenges' );
 		$proofs     = $c->table( 'proofs' );
 		$otp        = '';
+		$length     = $this->configuration->otp_length();
 		$result     = $c->transaction(
-			function () use ( $c, $db, $flows, $challenges, $proofs, $email_hash, $email, $session, $purpose, &$otp, $expected ): array {
+			function () use ( $c, $db, $flows, $challenges, $proofs, $email_hash, $email, $session, $purpose, &$otp, $expected, $length ): array {
 				$this->lock_session( $session );
 				$flow = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
 				$p    = $this->configuration->security();
@@ -52,7 +54,7 @@ final class VerificationService {
 					throw new PublicFailure( 'zeg_flow_limited', __( 'This verification cannot send another code. Please wait and start again.', 'zion-email-guard' ), 429, 600 );
 				}
 				$id         = $flow ? $flow['id'] : $this->crypto->token();
-				$otp        = $this->crypto->otp();
+				$otp        = $this->crypto->otp( $length );
 				$generation = $flow ? (int) $flow['generation'] + 1 : 1;
 				$c->execute( $db->prepare( "INSERT INTO `$flows` (id,session_hash,email_hash,purpose,generation,created_at,expires_at) VALUES (%s,%s,%s,%s,%d,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)) ON DUPLICATE KEY UPDATE generation=VALUES(generation),resends=resends+1,expires_at=VALUES(expires_at)", $id, $session, $email_hash, $purpose, $generation ) );
 				$c->execute( $db->prepare( "DELETE FROM `$proofs` WHERE flow_id=%s", $id ) );
@@ -69,6 +71,9 @@ final class VerificationService {
 			}
 		);
 		list( $id, $generation, $delivery_id, $context ) = $result;
+		if ( ! is_int( $generation ) ) {
+			throw new RuntimeException( 'Challenge generation unavailable.' );
+		}
 		$sent = false;
 		try {
 			$sent = 'accepted' === $this->mailer->dispatch( $delivery_id, $email, $otp )->status;
@@ -85,16 +90,20 @@ final class VerificationService {
 		}
 		$this->audit->record( $sent ? 'challenge_issued' : 'request_denied', $session, $context );
 		if ( ! $sent ) {
-			throw new RuntimeException( 'Verification request cannot be processed.' );
+			throw new PublicFailure( 'zeg_mail_unavailable', __( 'We could not send your code. Please wait and try again.', 'zion-email-guard' ), 503, $this->configuration->security()['cooldown'] );
 		}
 		if ( 'checkout' === $purpose ) {
 			do_action( 'zeg_checkout_code_sent', $session );
 		}
+		$generation_info = array(
+			'generation' => $generation,
+			'otp_length' => $length,
+		);
 		return $id;
 	}
 
 	public function verify( string $id, string $otp, ?int $generation = null ): bool {
-		if ( ! preg_match( '/^[a-f0-9]{64}$/D', $id ) || ! preg_match( '/^[0-9]{6}$/D', $otp ) ) {
+		if ( ! preg_match( '/^[a-f0-9]{64}$/D', $id ) || ! preg_match( '/^[0-9]{6,8}$/D', $otp ) ) {
 			return false;
 		}
 		$session = $this->sessions->current();
@@ -145,11 +154,11 @@ final class VerificationService {
 		return $valid;
 	}
 
-	public function resend( array $flow, string $email, string $ip ): string {
+	public function resend( array $flow, string $email, string $ip, ?array &$generation_info = null ): string {
 		if ( ! hash_equals( $flow['email_hash'], $this->crypto->digest( 'email', Email::normalize( $email ) ) ) ) {
 			throw new PublicFailure( 'zeg_flow_unavailable', __( 'Verification is unavailable or has expired. Request a new code.', 'zion-email-guard' ) );
 		}
-		return $this->issue( $email, $flow['purpose'], $ip, $flow );
+		return $this->issue( $email, $flow['purpose'], $ip, $flow, $generation_info );
 	}
 
 	public function cancel( string $id, ?int $generation = null ): void {
@@ -174,18 +183,47 @@ final class VerificationService {
 		$this->audit->record( 'flow_cancelled', $session, $flow ? $this->audit_context( $flow ) : array( 'flow_id' => $id ) );
 	}
 
-	public function change_email( array $flow, string $email, string $ip ): string {
+	public function change_email( array $flow, string $email, string $ip, ?array &$generation_info = null ): string {
+		$this->abandon_hash( $flow['email_hash'], $flow['purpose'], $flow );
+		return $this->issue( $email, $flow['purpose'], $ip, null, $generation_info );
+	}
+
+	/** Invalidate the previous address without sending mail, even after a page reload. */
+	public function abandon_email( string $email, string $purpose ): void {
+		$this->abandon_hash( $this->crypto->digest( 'email', Email::normalize( $email ) ), Email::purpose( $purpose ) );
+	}
+
+	private function abandon_hash( string $hash, string $purpose, ?array $expected = null ): void {
 		$session = $this->sessions->current();
-		$context = $this->audit_context( $flow );
-		$this->audit->record( 'email_change_requested', $session, $context );
+		$c       = $this->connection;
+		$flows   = $c->table( 'flows' );
+		$proofs  = $c->table( 'proofs' );
+		$codes   = $c->table( 'challenges' );
+		$ui      = $this->configuration->frontend();
 		try {
-			$this->limiter->enforce( 'changes:' . $session, $this->configuration->security()['changes_hour'], 3600 );
-			$this->cancel( $flow['id'], (int) $flow['generation'] );
-			$id = $this->issue( $email, $flow['purpose'], $ip );
-			$this->audit->record( 'email_changed', $session, $context );
-			return $id;
+			$this->audit->record( 'email_change_requested', $session, array( 'purpose' => $purpose ) );
+			$this->limiter->enforce( 'changes:' . $session, max( 1, min( $ui['max_changes'], $this->configuration->security()['changes_hour'] ) ), 3600 );
+			$c->transaction(
+				function () use ( $c, $flows, $proofs, $codes, $session, $hash, $purpose, $ui, $expected ): void {
+					$this->lock_session( $session );
+					$flow = $c->row( $c->db->prepare( "SELECT * FROM `$flows` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND cancelled=0 ORDER BY created_at DESC LIMIT 1 FOR UPDATE", $session, $hash, $purpose ) );
+					if ( $expected && ( ! $flow || $flow['id'] !== $expected['id'] || (int) $flow['generation'] !== (int) $expected['generation'] ) ) {
+						throw new PublicFailure( 'zeg_flow_unavailable', __( 'Verification is unavailable or has expired. Request a new code.', 'zion-email-guard' ) );
+					}
+					$phase = ! $flow ? 'before' : ( $flow['expires_at'] <= gmdate( 'Y-m-d H:i:s' ) ? 'expired' : ( $this->flow_verified( $flow ) ? 'verified' : 'active' ) );
+					if ( ! $ui['max_changes'] || ! $ui[ 'change_' . $phase ] ) {
+						throw new PublicFailure( 'zeg_change_denied', __( 'You cannot change this email address at this stage.', 'zion-email-guard' ) );
+					}
+					if ( $flow ) {
+						$c->execute( $c->db->prepare( "UPDATE `$flows` SET cancelled=1 WHERE id=%s", $flow['id'] ) );
+						$c->execute( $c->db->prepare( "DELETE FROM `$proofs` WHERE flow_id=%s AND session_hash=%s AND submission_hash=''", $flow['id'], $session ) );
+						$c->execute( $c->db->prepare( "UPDATE `$codes` SET consumed=1 WHERE flow_id=%s", $flow['id'] ) );
+					}
+					$this->audit->record( 'email_changed', $session, array( 'purpose' => $purpose ) );
+				}
+			);
 		} catch ( \Throwable $error ) {
-			$this->audit->record( 'email_change_denied', $session, $context );
+			$this->audit->record( 'email_change_denied', $session, array( 'purpose' => $purpose ) );
 			throw $error;
 		}
 	}

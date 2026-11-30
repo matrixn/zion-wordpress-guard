@@ -4,6 +4,64 @@ declare(strict_types=1);
 namespace Zion\EmailGuard\Settings;
 
 final class Configuration {
+	public const FRONTEND = array(
+		'mode'            => 'modal',
+		'theme'           => 'auto',
+		'trigger'         => 'blur',
+		'debounce'        => 700,
+		'otp_length'      => 6,
+		'max_changes'     => 3,
+		'escape'          => true,
+		'backdrop'        => false,
+		'close_button'    => true,
+		'auto_close'      => true,
+		'auto_verify'     => false,
+		'show_attempts'   => false,
+		'change_before'   => true,
+		'change_active'   => true,
+		'change_expired'  => true,
+		'change_verified' => true,
+		'confirm_abandon' => false,
+	);
+
+	public function frontend(): array {
+		return self::frontend_values( get_option( 'zeg_frontend', array() ) );
+	}
+
+	public function otp_length(): int {
+		return $this->frontend()['otp_length'];
+	}
+
+	public static function frontend_values( mixed $input ): array {
+		$input  = is_array( $input ) ? $input : array();
+		$result = self::FRONTEND;
+		foreach ( array(
+			'mode'    => array( 'modal', 'inline', 'page' ),
+			'theme'   => array( 'auto', 'light', 'dark' ),
+			'trigger' => array( 'blur', 'debounce', 'manual', 'submit' ),
+		) as $key => $choices ) {
+			if ( in_array( $input[ $key ] ?? null, $choices, true ) ) {
+				$result[ $key ] = $input[ $key ];
+			}
+		}
+		foreach ( array(
+			'debounce'    => array( 300, 3000 ),
+			'otp_length'  => array( 6, 8 ),
+			'max_changes' => array( 0, 20 ),
+		) as $key => $range ) {
+			$result[ $key ] = max( $range[0], min( $range[1], is_numeric( $input[ $key ] ?? null ) ? (int) $input[ $key ] : $result[ $key ] ) );
+		}
+		foreach ( self::FRONTEND as $key => $default ) {
+			if ( is_bool( $default ) && isset( $input[ $key ] ) ) {
+				$result[ $key ] = in_array( $input[ $key ], array( true, 1, '1' ), true );
+			}
+		}
+		if ( ! $result['escape'] && ! $result['close_button'] ) {
+			$result['close_button'] = true;
+		}
+		return $result;
+	}
+
 	public const LIMITS = array(
 		'email_hour'            => 5,
 		'email_day'             => 10,

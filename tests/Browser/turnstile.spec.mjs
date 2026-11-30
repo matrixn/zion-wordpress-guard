@@ -20,6 +20,7 @@ for (const unavailable of [false, true]) {
       await page.goto('/?page_id=' + info.checkout);
       await page.getByLabel('Email address', { exact: true }).fill(unavailable ? 'provider-down@example.test' : 'provider-browser@example.test');
       await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Send verification code', exact: true }).click();
       const modal = page.getByRole('dialog');
       if (unavailable) await expect(modal.getByRole('status')).toContainText('The security check is temporarily unavailable. Please try again.');
       else {

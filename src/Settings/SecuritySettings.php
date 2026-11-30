@@ -20,7 +20,7 @@ final class SecuritySettings implements Integration {
 	}
 
 	public function record_update( string $option ): void {
-		if ( 'zeg_security' !== $option ) {
+		if ( ! in_array( $option, array( 'zeg_security', 'zeg_frontend' ), true ) ) {
 			return;
 		}
 		try {

@@ -72,7 +72,7 @@ final class Plugin {
 				$registration,
 				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ), $identity ),
 				new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
-				new Widget(),
+				new Widget( $c->get( Configuration::class ) ),
 				new Dashboard( $c->get( Connection::class ), $c->get( HealthCheck::class ) ),
 				$c->get( Retention::class ),
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )

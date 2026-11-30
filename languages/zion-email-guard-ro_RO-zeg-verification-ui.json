@@ -1,0 +1,99 @@
+{
+  "domain": "zion-email-guard",
+  "locale_data": {
+    "zion-email-guard": {
+      "": {
+        "domain": "zion-email-guard",
+        "lang": "ro_RO",
+        "plural-forms": "nplurals=3; plural=(n == 1 ? 0 : (n == 0 || (n % 100 > 0 && n % 100 < 20)) ? 1 : 2);"
+      },
+      "Confirm your email address to continue.": [
+        "Confirmă adresa de email pentru a continua."
+      ],
+      "Email accepted and verified. You can continue.": [
+        "Adresa de email a fost acceptată și verificată. Poți continua."
+      ],
+      "Confirm email address": [
+        "Confirmă adresa de email"
+      ],
+      "Close": [
+        "Închide"
+      ],
+      "Continue": [
+        "Continuă"
+      ],
+      "Verify that you can access this inbox to continue securely.": [
+        "Confirmă că ai acces la această căsuță de email pentru a continua în siguranță."
+      ],
+      "Send verification code": [
+        "Trimite codul de verificare"
+      ],
+      "Verify email": [
+        "Verifică adresa de email"
+      ],
+      "Verification code": [
+        "Codul de verificare"
+      ],
+      "Resend code in": [
+        "Retrimite codul în"
+      ],
+      "Resend code": [
+        "Retrimite codul"
+      ],
+      "Try again in %s seconds": [
+        "Încearcă din nou peste %s secunde"
+      ],
+      "Code expires in %s": [
+        "Codul expiră în %s"
+      ],
+      "Too many attempts. Request a new code in %s.": [
+        "Prea multe încercări. Poți cere un cod nou în %s."
+      ],
+      "This code has expired. Request a new code.": [
+        "Codul a expirat. Cere un cod nou."
+      ],
+      "Enter the %s-digit code from your inbox.": [
+        "Introdu codul de %s cifre primit pe email."
+      ],
+      "Resends remaining: %s": [
+        "Retrimiteri rămase: %s"
+      ],
+      "Attempts remaining: %s": [
+        "Încercări rămase: %s"
+      ],
+      "Connection interrupted. Check your connection and try again.": [
+        "Conexiunea a fost întreruptă. Verifică internetul și încearcă din nou."
+      ],
+      "Sending your verification code…": [
+        "Îți trimitem codul de verificare…"
+      ],
+      "We sent a code to the email address:": [
+        "Ți-am trimis un cod la adresa de email specificată:"
+      ],
+      "Verifying your code…": [
+        "Verificăm codul…"
+      ],
+      "Email verified": [
+        "Adresa de email a fost verificată"
+      ],
+      "Restore the previous email address to continue.": [
+        "Revino la adresa de email anterioară pentru a continua."
+      ],
+      "Abandon verification for the previous email address?": [
+        "Renunți la verificarea adresei de email anterioare?"
+      ],
+      "Email address": [
+        "Adresa de email"
+      ],
+      "Contact information": [
+        "Date de contact"
+      ],
+      "Place order": [
+        "Plasează comanda"
+      ],
+      "Could not resume checkout. Please try again.": [
+        "Comanda nu poate continua momentan. Încearcă din nou."
+      ]
+    }
+  }
+}

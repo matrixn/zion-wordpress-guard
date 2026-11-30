@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 — 2026-11-30
+
+- Use one accessible verification interface on native registration, classic checkout and Checkout Blocks.
+- Open confirmation on valid email blur by default and require an explicit request to send an OTP. Add inline and full-page modes, themes, focus handling, reduced motion and configurable automatic verification.
+- Add six- to eight-digit segmented entry, server-based expiration and retry timing, remaining attempts and resends, and configurable abandonment policies that revoke stale proofs.
+- Exercise test-only card and express gateways on the native Store API payment hook with HPOS on and off. Keep native express blocks suppressed pending provider qualification.
+
 ## 0.5.0 — 2026-11-30
 
 - Recheck exact normalized public account email immediately before user persistence and provide a public registration SDK. Audit privileged provisioning.

@@ -11,6 +11,15 @@ function control(operation, flow = '') {
   return result.trim().split('\n').at(-1);
 }
 test.beforeAll(() => { control('locale-en'); control('classic-off'); });
+async function openVerification(page) {
+  const modal = page.getByRole('dialog');
+  if (await modal.isVisible()) return modal;
+  // Trigger by keyboard. A field losing focus may itself already have opened the dialog.
+  const opener = page.getByRole('button', { name: 'Confirm email address', exact: true });
+  await opener.press('Enter');
+  await expect(modal).toBeVisible();
+  return modal;
+}
 async function refreshProof(page) {
   const checked = page.waitForResponse((result) => result.url().endsWith('/zion-email-guard/v1/status'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -22,11 +31,11 @@ async function refreshProof(page) {
 async function verify(page, email, initial = false) {
   if (initial) await page.getByLabel('Email address', { exact: true }).fill(email);
   const sent = page.waitForResponse((response) => response.url().endsWith('/zion-email-guard/v1/challenge'));
-  await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
+  const modal = await openVerification(page);
+  await modal.getByRole('button', { name: 'Send verification code', exact: true }).click();
   const response = await sent;
   expect(response.ok()).toBeTruthy();
   const { data: { flow } } = await response.json();
-  const modal = page.getByRole('dialog');
   await expect(modal).toBeVisible();
   await expect(modal.getByRole('status')).toContainText('We sent a code to the email address:');
   await expect(modal.locator('.zeg-otp-destination')).toHaveText(email);
@@ -144,12 +153,12 @@ test('classic checkout uses the existing email field and modal, with server-back
     expect(denied.messages).toContain('Verify your email with Zion Email Guard');
     expect(control('count')).toBe(before);
     const sent = page.waitForResponse((response) => response.url().endsWith('/zion-email-guard/v1/challenge'));
-    await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
+    const modal = await openVerification(page);
+    await modal.getByRole('button', { name: 'Send verification code', exact: true }).click();
     const response = await sent;
     expect(response.ok()).toBeTruthy();
     const { data: { flow } } = await response.json();
     control('seed', flow);
-    const modal = page.getByRole('dialog');
     await expect(modal.locator('.zeg-otp-destination')).toHaveText(email);
     await modal.getByLabel('Verification code', { exact: true }).fill('123456');
     await modal.getByRole('button', { name: 'Verify email', exact: true }).click();
@@ -192,8 +201,94 @@ test('Romanian checkout shows the requested inline confirmation and modal destin
     await page.getByRole('button', { name: 'Confirmă adresa de email', exact: true }).click();
     const modal = page.getByRole('dialog');
     await expect(modal).toBeVisible();
+    await modal.getByRole('button', { name: 'Trimite codul de verificare', exact: true }).click();
     await expect(modal.getByRole('status')).toContainText('Ți-am trimis un cod la adresa de email specificată:');
     await expect(modal.locator('.zeg-otp-destination')).toHaveText('romanian-browser@example.test');
     await page.screenshot({ path: 'test-results/otp-modal-ro.png', fullPage: false });
   } finally { control('locale-en'); }
+});
+
+test('valid blur opens a keyboard-accessible confirmation without sending mail', async ({ page }) => {
+  control('reset-limits');
+  const info = JSON.parse(control('info'));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
+  await page.goto('/?add-to-cart=' + info.product);
+  await page.goto('/?page_id=' + info.checkout);
+  const sends = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/zion-email-guard/v1/challenge')) sends.push(request);
+  });
+  const field = page.getByLabel('Email address', { exact: true });
+  await field.fill('MixedCase@example.test');
+  await field.press('Tab');
+  const modal = page.getByRole('dialog', { name: 'Confirm email address' });
+  await expect(modal).toBeVisible();
+  await expect(modal.locator('.zeg-otp-destination')).toHaveText('MixedCase@example.test');
+  await expect(modal.getByRole('heading')).toBeFocused();
+  const box = await modal.boundingBox();
+  expect(box.width).toBeLessThanOrEqual(320);
+  expect(await modal.evaluate((node) => getComputedStyle(node).animationName)).toBe('none');
+  for (let i = 0; i < 5; ++i) {
+    await page.keyboard.press('Tab');
+    expect(await modal.evaluate((node) => node.contains(document.activeElement) || document.activeElement === document.body)).toBeTruthy();
+  }
+  await page.keyboard.press('Escape');
+  await expect(modal).not.toBeVisible();
+  await expect(page.locator('.zeg-locked-order')).toBeDisabled();
+  expect(sends).toHaveLength(0);
+});
+
+test('native registration verifies an eight-digit pasted code inline with one request', async ({ page }) => {
+  control('reset-limits');
+  control('interface-inline');
+  try {
+    await page.goto('/wp-login.php?action=register');
+    const field = page.locator('#user_email');
+    await expect(page.locator('input[type=email]')).toHaveCount(1);
+    await page.locator('#user_login').fill('registration-fixture');
+    await field.fill('registration-fixture@example.test');
+    await field.press('Tab');
+    await expect(page.getByText('Verify that you can access this inbox to continue securely.')).not.toBeVisible();
+    await expect(page.locator('#wp-submit')).toHaveAttribute('aria-disabled', 'true');
+    await page.getByRole('button', { name: 'Confirm email address' }).click();
+    const sent = page.waitForResponse((response) => response.url().endsWith('/zion-email-guard/v1/challenge'));
+    await page.getByRole('button', { name: 'Send verification code' }).click();
+    const response = await sent;
+    const { data: { flow } } = await response.json();
+    control('seed', flow);
+    const input = page.getByLabel('Verification code');
+    await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+    await expect(input).toHaveAttribute('maxlength', '8');
+    const checked = page.waitForResponse((result) => result.url().endsWith('/zion-email-guard/v1/verify'));
+    await input.evaluate((node) => {
+      const data = new DataTransfer();
+      data.setData('text', '1234 5678');
+      node.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    expect((await checked).ok()).toBeTruthy();
+    await expect(field).toHaveClass(/zeg-email-verified/);
+    await expect(page.locator('#wp-submit')).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(page.getByText('Verify that you can access this inbox to continue securely.')).not.toBeVisible();
+  } finally { control('interface-default'); }
+});
+
+test('submit opens the full-page gate and configured Escape does not dismiss it', async ({ page }) => {
+  control('reset-limits');
+  control('interface-page');
+  try {
+    const info = JSON.parse(control('info'));
+    await page.goto('/?add-to-cart=' + info.product);
+    await page.goto('/?page_id=' + info.checkout);
+    await page.getByLabel('Email address', { exact: true }).fill('page-gate@example.test');
+    await page.locator('.zeg-locked-order').press('Enter');
+    const modal = page.getByRole('dialog');
+    await expect(modal).toBeVisible();
+    expect(await modal.evaluate((node) => node.getBoundingClientRect().width === innerWidth)).toBeTruthy();
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeVisible();
+    await modal.getByRole('button', { name: 'Close' }).click();
+    await expect(modal).not.toBeVisible();
+    await expect(page.locator('.zeg-locked-order')).toHaveAttribute('aria-disabled', 'true');
+  } finally { control('interface-default'); }
 });

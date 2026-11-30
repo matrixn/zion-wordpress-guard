@@ -1,5 +1,7 @@
 # Compatibility and qualification
 
+The 0.6.0 interface uses a native dialog with an inline fallback and a single semantic OTP input. Theme-level CSS and real-device autofill still require separate qualification. Checkout Blocks remains pinned to WooCommerce 11.3.1 with a classic fallback for other versions. See [frontend settings](FRONTEND.md) and [executed results](IMPLEMENTATION-STATUS.md).
+
 Version 0.5.0 reviews WordPress 7.1.5 and WooCommerce 11.3.1. It gates native Blocks only on the qualified WooCommerce release and serves classic checkout on other versions. The test harness exercises HPOS and legacy order storage, Store API batch and both REST routing formats. See the current implementation status for the executed results. The older qualification notes below apply to their named stages.
 
 ## 0.4.0 mail/audit evidence

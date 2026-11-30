@@ -41,7 +41,7 @@ $assert        = static function ( bool $condition, string $message ) use ( &$as
 // Capture test mail only in process memory. No messages/codes are printed or stored.
 $last_code = '';
 $mail_hook = static function ( $preempt, array $mail ) use ( &$last_code ) {
-	preg_match( '/>([0-9]{6})<\//', $mail['message'], $matches );
+	preg_match( '/>([0-9]{6,8})<\//', $mail['message'], $matches );
 	$last_code = $matches[1] ?? '';
 	return true;
 };

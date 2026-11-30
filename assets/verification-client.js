@@ -7,10 +7,12 @@
     if (clients.has(endpoint)) return clients.get(endpoint);
     let csrf = '';
     let sessionPromise;
-    async function post(action, body) {
+    async function post(action, body, wpNonce = '') {
+      const headers = { 'Content-Type': 'application/json', 'X-Zeg-Csrf': csrf };
+      if (wpNonce) headers['X-WP-Nonce'] = wpNonce;
       const response = await transport(endpoint + action, {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
-        headers: { 'Content-Type': 'application/json', 'X-Zeg-Csrf': csrf },
+        headers,
         body: JSON.stringify(body),
       });
       const data = await response.json();
@@ -22,14 +24,14 @@
       }
       return data.success === true ? data.data : data;
     }
-    async function request(action, body) {
-      if (!sessionPromise) sessionPromise = post('session', {}).then((data) => { csrf = data.csrf; }).catch((error) => { sessionPromise = undefined; throw error; });
+    async function request(action, body, wpNonce = '') {
+      if (!sessionPromise) sessionPromise = post('session', {}, wpNonce).then((data) => { csrf = data.csrf; }).catch((error) => { sessionPromise = undefined; throw error; });
       await sessionPromise;
-      try { return await post(action, body); }
+      try { return await post(action, body, wpNonce); }
       catch (error) {
         if (error.code !== 'zeg_turnstile_required' || !window.ZionEmailGuardTurnstile) throw error;
         const token = await window.ZionEmailGuardTurnstile.solve(error.details.turnstile);
-        return post(action, { ...body, turnstile_token: token });
+        return post(action, { ...body, turnstile_token: token }, wpNonce);
       }
     }
     const client = { request };

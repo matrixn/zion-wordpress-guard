@@ -20,9 +20,10 @@ Mutations require a JSON object and no action query parameters. The core rest_ro
 | GET | `/status` | flow query | none | 200: session-bound verified boolean |
 | POST | `/status` | email, purpose | none | Compatibility status lookup after reload |
 | PATCH | `/email` | flow, email | turnstile_token | 202: old proof revoked, new challenge |
+| POST | `/abandon` | email, purpose | none | 200: previous address revoked without dispatch (added in 0.6.0) |
 | DELETE | `/verification` | flow | none | 200: code/proof cancelled |
 
-Purposes are exactly `registration` and `checkout`. Email input is capped at 254 characters and validated again after normalization. OTP is a string of six decimal digits. Flow is a 64-character lowercase hexadecimal selector. This random reference is bound to session/generation, is stored only as a keyed digest, and is not a database ID, OTP verifier or proof credential. Supplying it without the cookie/CSRF cannot authorize anything. GET selectors may appear in access logs; email values and codes never enter URLs.
+Purposes are exactly `registration` and `checkout`. Email input is capped at 254 characters and validated again after normalization. Since 0.6.0, OTP is a string of six to eight decimal digits. Challenge responses include `server_time`, `expires_at`, `resend_at`, `remaining_resends`, `remaining_attempts` and `otp_length`. Times are UTC epoch seconds. Flow is a 64-character lowercase hexadecimal selector stored only as a keyed digest and bound to session and generation. GET selectors may appear in access logs. Email values and codes stay out of URLs.
 
 Success: `{ "success": true, "code": "zeg_verified", "data": { "verified": true, "expires_in": 900 } }`.
 

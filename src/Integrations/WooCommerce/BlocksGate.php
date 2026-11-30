@@ -16,6 +16,15 @@ final class BlocksGate implements Integration {
 		add_action( 'wp', array( $this, 'prepare_checkout' ), 1 );
 		add_action( 'woocommerce_blocks_checkout_block_registration', array( $this, 'register_blocks' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'classic_assets' ), 30 );
+		add_action( 'woocommerce_after_checkout_billing_form', array( $this, 'classic_recovery' ) );
+	}
+
+	public function classic_recovery(): void {
+		echo $this->recovery(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Recovery text escaped by renderer.
+	}
+
+	private function recovery(): string {
+		return '<p class="zeg-recovery">' . esc_html__( 'Email verification needs JavaScript. Enable it and reload this page. If the problem continues, contact the store.', 'zion-email-guard' ) . '</p>';
 	}
 
 	public function classic_assets(): void {
@@ -55,7 +64,7 @@ final class BlocksGate implements Integration {
 			return $content;
 		}
 		$this->assets( false );
-		return '<div class="zeg-blocks-gate" role="region" aria-label="' . esc_attr__( 'Email verification', 'zion-email-guard' ) . '"><noscript>' . esc_html__( 'Enable JavaScript to verify your email before checkout.', 'zion-email-guard' ) . '</noscript></div>';
+		return '<div class="zeg-blocks-gate" role="region" aria-label="' . esc_attr__( 'Email verification', 'zion-email-guard' ) . '">' . $this->recovery() . '</div>';
 	}
 
 	public function verified_email(): string {
@@ -66,12 +75,10 @@ final class BlocksGate implements Integration {
 	}
 
 	public function assets( bool $native, bool $classic = false ): void {
-		wp_register_style( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.css', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION );
-		wp_enqueue_style( 'zeg-checkout-blocks' );
-		wp_register_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION, true );
-		$dependencies = array( 'zeg-verification-client', 'wp-element', 'wp-i18n' );
+		wp_enqueue_style( 'zeg-verification-ui' );
+		$dependencies = array( 'zeg-verification-ui' );
 		if ( $native ) {
-			$dependencies = array_merge( $dependencies, array( 'wp-data', 'wp-plugins', 'wp-api-fetch', 'wc-blocks-checkout', 'wc-blocks-data-store' ) );
+			$dependencies = array_merge( $dependencies, array( 'wp-data', 'wc-blocks-checkout', 'wc-blocks-data-store' ) );
 		}
 		wp_register_script( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.js', ZION_EMAIL_GUARD_FILE ), $dependencies, ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		wp_add_inline_script( 'zeg-checkout-blocks', 'window.zionEmailGuardBlocks = ' . wp_json_encode( array_merge( $this->data( $native ), array( 'classic' => $classic ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
@@ -90,6 +97,7 @@ final class BlocksGate implements Integration {
 			'initialEmail'     => function_exists( 'WC' ) && WC()->customer ? WC()->customer->get_billing_email() : '',
 			'native'           => $native,
 			'locale'           => determine_locale(),
+			'ui'               => $this->configuration->frontend(),
 		);
 	}
 }

@@ -16,7 +16,7 @@ final class EmailTemplate {
 	}
 
 	public function render( string $email, string $otp, string $message_id ): Message {
-		if ( ! preg_match( '/^[0-9]{6}$/D', $otp ) || ! is_email( $email ) || ! preg_match( '/^[a-f0-9]{64}@[a-z0-9.-]+$/D', $message_id ) ) {
+		if ( ! preg_match( '/^[0-9]{6,8}$/D', $otp ) || ! is_email( $email ) || ! preg_match( '/^[a-f0-9]{64}@[a-z0-9.-]+$/D', $message_id ) ) {
 			throw new \InvalidArgumentException( 'Invalid verification message.' );
 		}
 		$p       = $this->settings();
