@@ -6,6 +6,8 @@ Standalone WordPress and WooCommerce email ownership verification by [Zion3D](ht
 
 Version 0.6.0 introduces a shared verification interface for registration and checkout. Configure it in **Settings → Zion Verification Interface**. [Frontend behavior and settings](docs/FRONTEND.md)
 
+Version 0.6.0 is active on zion3d.ro with Strict checkout. [Deployment record](docs/DEPLOYMENT-0.6.0-2026-11-30.md)
+
 | Property | Value |
 | --- | --- |
 | Version | 0.6.0 |
