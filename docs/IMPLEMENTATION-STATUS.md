@@ -4,6 +4,8 @@
 
 Version 0.7.0 delivers the administration application, schema 6, OTP lifecycle settings, scoped exemptions and WordPress privacy operations. The Control Center guide documents how figures are counted, the scope of delegation and the distinction between transport acceptance and provider confirmation. [Control Center guide](CONTROL-CENTER.md)
 
+Version 0.7.0 is active on zion3d.ro. Control Center displayed its live Overview and a healthy schema 6 with Strict checkout and verification on every submission. [Deployment record](DEPLOYMENT-0.7.0-2026-11-30.md)
+
 The local database suites passed on WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13 with PHP 8.2.36 and 8.5.13 using HPOS, and PHP 8.4.28 using legacy order storage. Each full run passed 382 assertions, including the initial 30 Control Center checks. The expanded Control Center suite then passed 41 assertions on each PHP version, including nonempty v5-to-v6 backfill, masking, privacy erasure, proof revocation, strict capabilities and lockout persistence after cancellation. A separate disposable fixture confirmed default uninstall retention and explicit plugin-only erasure.
 
 All 15 localhost HTTPS Chromium tests passed, including Control Center navigation, the preview and setup checklist, customer access denial and the registration and checkout regression suites. A separate check confirmed the Overview renders at desktop and 390 px widths without page-level horizontal overflow. Mail and payments in these tests are fixtures. Large-store query load, independent accessibility certification and third-party provider delivery are outside the executed coverage.
