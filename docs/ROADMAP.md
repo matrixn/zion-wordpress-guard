@@ -8,6 +8,12 @@
 - [x] Verification widget, shortcode, admin health/audit, retention and CLI.
 - [x] Development tooling, initial tests and CI configuration.
 
+## 0.3.0 checkout experience and diagnostics
+
+- [x] Inline email confirmation, accessible OTP modal, verified-field feedback and native/classic submit locks.
+- [x] Romanian checkout copy, pseudonymous cart/checkout session milestones, inactivity estimates and administrator report.
+- [x] Collection switch, bounded retention, schema v1→v2 upgrade and negative observation tests.
+
 ## Before production qualification
 
 - [x] Native Checkout Blocks gate, verification UI, cart-only resumption and email/expiry validation (0.2.0).

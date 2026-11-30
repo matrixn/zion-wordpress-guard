@@ -11,9 +11,23 @@ if ( 'info' === $operation ) {
 			array(
 				'product'  => (int) get_option( 'zeg_test_product' ),
 				'checkout' => (int) get_option( 'zeg_test_checkout' ),
+				'classic'  => (int) get_option( 'zeg_test_classic' ),
 			)
 		)
 	);
+} elseif ( 'locale-ro' === $operation ) {
+	update_option( 'WPLANG', 'ro_RO' );
+} elseif ( 'locale-en' === $operation ) {
+	update_option( 'WPLANG', '' );
+} elseif ( 'classic-on' === $operation ) {
+	update_option( 'woocommerce_checkout_page_id', (int) get_option( 'zeg_test_classic' ) );
+} elseif ( 'classic-off' === $operation ) {
+	update_option( 'woocommerce_checkout_page_id', (int) get_option( 'zeg_test_checkout' ) );
+} elseif ( 'reset-limits' === $operation ) {
+	$table = $wpdb->prefix . 'zeg_limits';
+	$wpdb->query( "DELETE FROM `$table`" );
+} elseif ( 'journeys' === $operation ) {
+	WP_CLI::line( (string) wp_json_encode( ( new Zion\EmailGuard\Analytics\Journeys( new Zion\EmailGuard\Database\Connection( $wpdb ) ) )->recent() ) );
 } elseif ( 'count' === $operation ) {
 	WP_CLI::line(
 		(string) wc_get_orders(

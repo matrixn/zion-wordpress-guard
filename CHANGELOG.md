@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30
+
+- Replace the separate verification panel with an inline email confirmation link and accessible native dialog. Show the destination address, six-digit code entry, resend cooldown and positive verified-field feedback.
+- Preserve strict pre-render gating: initial verification initializes Checkout on the same URL; subsequent native email re-verification and classic checkout use the modal without navigation. Native submission uses validation and WooCommerce's documented checkout-disable thunk; classic submission is disabled until server proof succeeds.
+- Add pseudonymous session milestones and an administrator-only report for cart/checkout visits, email entry, mail acceptance, verification and order submission. Infer possible abandonment after 30 minutes of inactivity; never store the email value, IP, cart contents or payment data in diagnostics.
+- Add schema v2 with an eighth InnoDB table, atomic milestone writes, bounded reports/retention, a collection switch, CSRF/origin/rate-limited observations and privacy-policy text. Browser observations cannot forge server-only milestones or authorize orders.
+- Share session bootstrap across frontend modules to avoid parallel cookie creation. Bundle Romanian checkout strings and add integration/browser coverage.
+
+
 ## 0.2.1 — 2026-11-30
 
 - Preserve pending-code instructions and explicit verification errors during background proof polling and tab visibility refresh. Proof validity and checkout blocking still update immediately from server results.

@@ -18,7 +18,7 @@ The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained succe
 
 - Integration tests use WP-CLI and real InnoDB. Chromium HTTPS tests additionally cover guest/authenticated native Blocks verification, resumption, email changes, expiry, secure cookie flags and unchanged order counts. This is not complete payment-gateway certification. Mail is intercepted in tests; browser OTP fixtures are installed as hashes via CLI, never exposed by a product endpoint.
 - Frontend HTTPS/cookie behavior was exercised with Chromium 159.0.8154.6 through a localhost-only Caddy proxy and test TLS certificate. Production CDN/proxy combinations remain unqualified. Origin checks use `home_url()`; TLS termination must expose correct WordPress HTTPS state without trusting arbitrary forwarded headers.
-- Checkout Blocks has a native pre-render gate, OrderMeta SlotFill and validation-store integration with automatic cart-only resumption. Tested on WooCommerce 11.3.1. Its ExperimentalOrderMeta API is version-sensitive and must be requalified after changes.
+- Checkout Blocks has a native pre-render gate, inline contact-field portal and validation/checkout-store integration with cart-only initial resumption. Tested on WooCommerce 11.3.1. Its contact selector, plugin scope and data-store APIs must be requalified after changes.
 - Classic checkout validation and verified customer creation were exercised. A complete paid order, payment callback, refund and guest/authenticated browser checkout matrix was not tested.
 - Version 0.2.1's feedback regression fails with the 0.2.0 browser script and passes after the correction. Background status refresh still updates validation while preserving pending-code instructions and explicit errors.
 - Acceptance counters explicitly include internal `wc-checkout-draft` orders; a disposable draft fixture verifies that they are counted and removed. Production validation records the observed Orders screen and no order submission; it does not claim a direct production-database audit.
@@ -26,3 +26,9 @@ The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained succe
 - Multisite activation is explicitly rejected. Privileged admin/CLI provisioning and direct third-party `wp_insert_user()` are outside public registration adapters. Order-pay, express wallets and subscriptions are unsupported until individually integrated.
 
 No WooCommerce dependency is declared: WordPress must activate without it. Do not add “Tested up to” marketing metadata for versions that have not been exercised.
+
+## 0.3.0 qualification
+
+The schema-v2 journey suite adds 29 assertions to the existing 88 per PHP line: 117 total on PHP 8.2.36 / 8.4.28 / 8.5.13 with WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13. Detailed frontend and quality results appear in [inline checkout and sessions](INLINE-CHECKOUT-AND-SESSIONS.md). New production behavior is not inferred from the historical 0.2.0/0.2.1 live validation.
+
+The 0.3.0 live update subsequently passed its eight-table health check and a no-mail/no-order anonymous cart/checkout/email-entry smoke check on zion3d.ro; the session report reflected the observed stages. The feature document separates that scope from isolated full-modal/OTP acceptance.

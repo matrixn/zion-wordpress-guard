@@ -16,7 +16,7 @@ final class HealthCheck {
 			'schema' => (int) get_option( 'zeg_schema_version', 0 ) === Migrations::VERSION,
 			'cron'   => (bool) wp_next_scheduled( 'zeg_cleanup' ),
 		);
-		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions' ) as $name ) {
+		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys' ) as $name ) {
 			$checks[ 'table_' . $name ] = 'InnoDB' === $this->connection->db->get_var( $this->connection->db->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $this->connection->table( $name ) ) );
 		}
 		return $checks;

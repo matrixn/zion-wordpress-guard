@@ -11,7 +11,7 @@ final class Connection {
 	public function __construct( public readonly wpdb $db ) {}
 
 	public function table( string $name ): string {
-		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions' ), true ) ) {
+		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys' ), true ) ) {
 			throw new RuntimeException( 'Unknown table.' );
 		}
 		return $this->db->prefix . 'zeg_' . $name;

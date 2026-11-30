@@ -1,0 +1,57 @@
+{
+  "domain": "zion-email-guard",
+  "locale_data": {
+    "zion-email-guard": {
+      "": {
+        "domain": "zion-email-guard",
+        "lang": "ro_RO",
+        "plural-forms": "nplurals=3; plural=(n == 1 ? 0 : (n == 0 || (n % 100 > 0 && n % 100 < 20)) ? 1 : 2);"
+      },
+      "Confirm your email address to continue.": [
+        "Confirmă adresa de email pentru a continua."
+      ],
+      "Email accepted and verified. You can continue.": [
+        "Adresa de email a fost acceptată și verificată. Poți continua."
+      ],
+      "Could not resume checkout. Please try again.": [
+        "Comanda nu poate continua momentan. Încearcă din nou."
+      ],
+      "Sending your verification code…": [
+        "Îți trimitem codul de verificare…"
+      ],
+      "We sent a code to the email address:": [
+        "Ți-am trimis un cod la adresa de email specificată:"
+      ],
+      "Email address": [
+        "Adresa de email"
+      ],
+      "Confirm email address": [
+        "Confirmă adresa de email"
+      ],
+      "Close": [
+        "Închide"
+      ],
+      "Verification code": [
+        "Codul de verificare"
+      ],
+      "Enter the six-digit code from your inbox. It expires in 10 minutes.": [
+        "Introdu codul de șase cifre primit pe email. Codul expiră în 10 minute."
+      ],
+      "Verify email": [
+        "Verifică adresa de email"
+      ],
+      "Resend code in": [
+        "Retrimite codul în"
+      ],
+      "Resend code": [
+        "Retrimite codul"
+      ],
+      "Contact information": [
+        "Date de contact"
+      ],
+      "Place order": [
+        "Plasează comanda"
+      ]
+    }
+  }
+}

@@ -10,7 +10,6 @@ final class Widget implements Integration {
 		add_shortcode( 'zion_email_guard', array( $this, 'shortcode' ) );
 		add_action( 'register_form', array( $this, 'registration' ) );
 		add_action( 'woocommerce_register_form', array( $this, 'registration' ) );
-		add_action( 'woocommerce_before_checkout_billing_form', array( $this, 'checkout' ) );
 	}
 
 	public function registration(): void {

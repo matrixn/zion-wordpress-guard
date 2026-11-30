@@ -1,7 +1,22 @@
-.zeg-blocks-gate,.zeg-blocks-verification{border:1px solid #d5d9de;border-radius:8px;padding:1.5rem;margin:1rem 0;background:var(--wp--preset--color--base,#fff);color:var(--wp--preset--color--contrast,#202428)}
-.zeg-blocks-verification h2{margin-top:0;font-size:1.3em}
-.zeg-blocks-verification label{display:block;margin:.8rem 0}
-.zeg-blocks-verification input{display:block;box-sizing:border-box;width:100%;padding:.75rem;border:1px solid #747980;border-radius:4px;font:inherit}
-.zeg-blocks-verification button{cursor:pointer;padding:.7rem 1rem;margin:.25rem .5rem .25rem 0;font:inherit}
-.zeg-blocks-verification button:disabled{cursor:wait;opacity:.6}
-.zeg-blocks-verification [role=status]{min-height:1.5em;margin-bottom:0}
+.zeg-checkout-contact{max-width:680px;margin:1.5rem 0;padding:1.5rem;border:1px solid #d5d9de;border-radius:8px}
+.zeg-contact-field label{display:block;margin-bottom:.5rem}
+.zeg-contact-field input,.zeg-otp-modal input{box-sizing:border-box;display:block;width:100%;padding:.85rem;border:1px solid #747980;border-radius:5px;font:inherit}
+.zeg-confirm-email{display:inline-block;border:0!important;padding:.35rem 0!important;margin:.25rem 0!important;background:transparent!important;color:var(--wp--preset--color--primary,#165bb5)!important;text-decoration:underline;text-underline-offset:3px;font:inherit;cursor:pointer}
+.zeg-confirm-email:disabled{opacity:.55;cursor:default}
+.zeg-email-feedback{font-size:.9rem;margin:.2rem 0 .8rem;min-height:0}
+.zeg-inline-verification.is-verified .zeg-email-feedback{color:#15703a;font-weight:600}
+input.zeg-email-verified{border-color:#168043!important;box-shadow:0 0 0 1px #168043!important}
+.zeg-checkout-help{font-size:.9rem;color:#555}
+.zeg-locked-order{opacity:.5;cursor:not-allowed;padding:.8rem 1.4rem;font:inherit}
+.zeg-otp-modal{box-sizing:border-box;width:min(460px,calc(100% - 2rem));max-height:calc(100dvh - 2rem);padding:2rem;border:0;border-radius:14px;background:#fff;color:#202428;box-shadow:0 16px 70px #0004}
+.zeg-otp-modal::backdrop{background:#1119}
+.zeg-otp-modal h2{font-size:1.4rem;margin:0 1.5rem 1rem 0}
+.zeg-modal-close{position:absolute;top:.5rem;right:.65rem;background:transparent!important;border:0!important;color:#333!important;font-size:1.7rem;cursor:pointer}
+.zeg-otp-destination{display:block;overflow-wrap:anywhere;margin-top:.5rem}
+.zeg-otp-modal input{font-size:1.5rem;letter-spacing:.35em;text-align:center;margin:.5rem 0}
+.zeg-otp-modal [role=form] p{font-size:.85rem;line-height:1.5}
+.zeg-verify-code{width:100%;padding:.8rem 1rem;background:#18683d;color:#fff;border:0;border-radius:5px;cursor:pointer;font:inherit}
+.zeg-verify-code:disabled,.zeg-resend-code:disabled{opacity:.55;cursor:default}
+.zeg-resend-code{display:block;margin:1rem auto 0;padding:.4rem;border:0;background:transparent;color:#165bb5;text-decoration:underline;cursor:pointer;font:inherit}
+.zeg-confirm-email:focus-visible,.zeg-otp-modal button:focus-visible,.zeg-otp-modal input:focus-visible{outline:3px solid #1264b8;outline-offset:3px}
+@media(prefers-reduced-motion:no-preference){.zeg-otp-modal[open]{animation:zeg-modal-in .15s ease-out}@keyframes zeg-modal-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}}

@@ -14,4 +14,5 @@ wp plugin install woocommerce --version="${ZEG_WC_VERSION:-11.3.1}" --activate
 wp plugin get woocommerce --field=version
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/woocommerce.php --use-include
 wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/blocks.php --use-include
+wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/journeys.php --use-include
 # Leaves the isolated environment available for diagnosis. Remove only this project via docker compose down -v.

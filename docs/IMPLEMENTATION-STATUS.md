@@ -1,4 +1,4 @@
-# Implementation status — 0.2.1
+# Implementation status — 0.3.0
 
 Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 
@@ -6,7 +6,7 @@ Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integrat
 
 - The 0.1.0 foundation remains: PSR-4/DI/bootstrap, seven InnoDB persistence models, versioned schema, keyed OTP hashing, anonymous secure sessions, scoped proofs, persistent limits, mail attempt tracking, redacted audit, admin health/settings, privacy retention and CLI.
 - `BlocksGate.php` prevents the Checkout block's PHP render callback and inner-block initialization until its current WooCommerce billing email has an active session-bound checkout proof. It runs at the end of `pre_render_block` because earlier short-circuits can be replaced by core pre-render filters.
-- `BlocksIntegration.php` uses WooCommerce's native integration registry, OrderMeta SlotFill and validation store. `checkout-blocks.js`/CSS provide localized React verification, cooldown, email-change handling, proof rechecks and cart-only checkout resumption. No theme or checkout-page edits are needed.
+- `BlocksIntegration.php` uses WooCommerce's native integration registry, an inline contact-field portal and validation/checkout stores. `checkout-blocks.js`/CSS provide localized React verification, cooldown, email-change handling, proof rechecks and cart-only checkout resumption. No theme or checkout-page edits are needed.
 - `/status` is a CSRF-protected, payload-bounded, persistently rate-limited proof check. The server still authorizes every protected Store API request; UI state never grants authority.
 - Checkout is marked non-cacheable. Bootstrap failures also prevent native block rendering. Completed-order thank-you pages are preserved.
 - The versioned ZIP excludes all development dependencies and test fixtures. CI includes quality, database integration and HTTPS browser jobs. WooCommerce stubs strengthen static analysis of the optional integration.
@@ -29,6 +29,16 @@ In the subsequent explicitly authorized live validation, real OTP delivery to th
 
 The corrected 0.2.1 package was subsequently uploaded through WordPress and remained active. Its live health screen reported all checks OK, and the Orders screen remained empty. The live-validation document records the exact uploaded ZIP checksum and distinguishes the 0.2.0 live flows from the 0.2.1 local regression and deployment checks.
 
-Remaining qualification: paid orders/payment callbacks/refunds, broad batch/HPOS/historical-version coverage, third-party registration/express/order-pay/subscription adapters, CDN/proxy combinations, stress/deadlock/migration recovery, broader mail-provider qualification, advanced audit/privacy export/erasure, translations and independent review. Multisite remains unsupported; the native SlotFill uses an explicitly experimental WooCommerce API.
+Remaining qualification: paid orders/payment callbacks/refunds, broad batch/HPOS/historical-version coverage, third-party registration/express/order-pay/subscription adapters, CDN/proxy combinations, stress/deadlock/migration recovery, broader mail-provider qualification, advanced audit/privacy export/erasure, translations and independent review. Multisite remains unsupported; native field selectors, plugin scope and data-store APIs must be requalified after WooCommerce changes.
 
 Strict checkout is mandatory. Authenticated users receive no exemption. Checkout proofs are reusable for 15 minutes; registration proofs are single-use. Deactivation preserves security data. Tests use named disposable Docker projects and synthetic data; the browser profile publishes only a loopback HTTPS port.
+
+## 0.3.0 inline checkout and session diagnostics
+
+See [feature specification and evidence](INLINE-CHECKOUT-AND-SESSIONS.md). The inline confirmation/modal, native submit locking, classic adapter, Romanian copy, schema v2 and pseudonymous session report supersede the earlier OrderMeta panel. Initial Blocks verification stays on the same URL with one authorized reload; subsequent native email re-verification has no navigation. Eight InnoDB tables are now required. Journey observations never authorize checkout.
+
+This stage adds 29 database assertions per PHP line (117 total including the existing 46 WordPress, 29 WooCommerce and 13 Blocks assertions). Migration v1→v2 preserves security records; forged milestones, foreign origin, missing CSRF, unexpected email payloads, storage failure, retention and report bounds are covered. Final browser/check results are recorded in the feature document. Earlier live results and deployment notes remain historical; they do not certify the new interface.
+
+The final 0.3.0 HTTPS Chromium suite passed all five tests (guest, authenticated Customer, classic checkout, report access control and Romanian modal). Composer strict validation/aggregate checks passed under WSL PHP 8.4.27; PHPCS, PHPStan, PHP lint, ESLint, clean-cache npm install/audit and PHPUnit passed. The feature document records exact scope and the native Windows Composer fallback. No remote CI result is claimed.
+
+Version 0.3.0 was uploaded through the authorized WordPress admin session and remains active on zion3d.ro. Its health screen showed OK for schema v2 and all eight tables. A no-mail/no-order live smoke check confirmed Romanian inline confirmation, a disabled order button and the cart/checkout/email-entry report milestones. The temporary cart was emptied and the report left open. The exact ZIP checksum and scope are in the feature document.

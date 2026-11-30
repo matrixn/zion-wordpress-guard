@@ -2,7 +2,9 @@
 (function () {
   'use strict';
   const normalize = (email) => email.trim().toLowerCase();
+  const clients = new Map();
   function createClient(endpoint, transport = window.fetch.bind(window)) {
+    if (clients.has(endpoint)) return clients.get(endpoint);
     let csrf = '';
     let sessionPromise;
     async function post(action, body) {
@@ -20,7 +22,9 @@
       await sessionPromise;
       return post(action, body);
     }
-    return { request };
+    const client = { request };
+    clients.set(endpoint, client);
+    return client;
   }
   window.ZionEmailGuard = { normalize, createClient };
 })();

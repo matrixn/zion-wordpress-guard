@@ -28,6 +28,15 @@ $product_id = $product->save();
 // Stable test-only IDs, never OTPs or customer credentials, are stored as options.
 update_option( 'zeg_test_product', $product_id );
 update_option( 'zeg_test_checkout', $checkout_page );
+$classic_page = wp_insert_post(
+	array(
+		'post_title'   => 'Classic test checkout',
+		'post_status'  => 'publish',
+		'post_type'    => 'page',
+		'post_content' => '[woocommerce_checkout]',
+	)
+);
+update_option( 'zeg_test_classic', $classic_page );
 update_option( 'permalink_structure', '/%postname%/' );
 flush_rewrite_rules();
 WP_CLI::success( 'Browser fixtures created.' );

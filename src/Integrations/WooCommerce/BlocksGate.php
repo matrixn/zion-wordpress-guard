@@ -15,6 +15,13 @@ final class BlocksGate implements Integration {
 		add_filter( 'pre_render_block', array( $this, 'before_render' ), PHP_INT_MAX, 2 );
 		add_action( 'wp', array( $this, 'prepare_checkout' ), 1 );
 		add_action( 'woocommerce_blocks_checkout_block_registration', array( $this, 'register_blocks' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'classic_assets' ), 30 );
+	}
+
+	public function classic_assets(): void {
+		if ( is_checkout() && ! is_order_received_page() && ! is_wc_endpoint_url( 'order-pay' ) && ! has_block( 'woocommerce/checkout', get_post() ) ) {
+			$this->assets( false, true );
+		}
 	}
 
 	public function prepare_checkout(): void {
@@ -49,7 +56,7 @@ final class BlocksGate implements Integration {
 		return $this->guard->allows( $email, 'checkout' ) ? strtolower( trim( $email ) ) : '';
 	}
 
-	public function assets( bool $native ): void {
+	public function assets( bool $native, bool $classic = false ): void {
 		wp_register_style( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.css', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION );
 		wp_enqueue_style( 'zeg-checkout-blocks' );
 		wp_register_script( 'zeg-verification-client', plugins_url( 'assets/verification-client.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_VERSION, true );
@@ -58,8 +65,8 @@ final class BlocksGate implements Integration {
 			$dependencies = array_merge( $dependencies, array( 'wp-data', 'wp-plugins', 'wp-api-fetch', 'wc-blocks-checkout', 'wc-blocks-data-store' ) );
 		}
 		wp_register_script( 'zeg-checkout-blocks', plugins_url( 'assets/checkout-blocks.js', ZION_EMAIL_GUARD_FILE ), $dependencies, ZION_EMAIL_GUARD_VERSION, true );
-		wp_add_inline_script( 'zeg-checkout-blocks', 'window.zionEmailGuardBlocks = ' . wp_json_encode( $this->data( $native ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
-		wp_set_script_translations( 'zeg-checkout-blocks', 'zion-email-guard' );
+		wp_add_inline_script( 'zeg-checkout-blocks', 'window.zionEmailGuardBlocks = ' . wp_json_encode( array_merge( $this->data( $native ), array( 'classic' => $classic ) ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';', 'before' );
+		wp_set_script_translations( 'zeg-checkout-blocks', 'zion-email-guard', dirname( ZION_EMAIL_GUARD_FILE ) . '/languages' );
 		if ( ! $native ) {
 			wp_enqueue_script( 'zeg-checkout-blocks' );
 		}
@@ -71,8 +78,9 @@ final class BlocksGate implements Integration {
 			'customerEndpoint' => rest_url( 'wc/store/v1/cart/update-customer' ),
 			'storeNonce'       => wp_create_nonce( 'wc_store_api' ),
 			'restNonce'        => wp_create_nonce( 'wp_rest' ),
-			'initialEmail'     => $native ? $this->verified_email() : '',
+			'initialEmail'     => function_exists( 'WC' ) && WC()->customer ? WC()->customer->get_billing_email() : '',
 			'native'           => $native,
+			'locale'           => determine_locale(),
 		);
 	}
 }

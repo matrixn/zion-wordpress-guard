@@ -6,6 +6,8 @@ namespace Zion\EmailGuard\Core;
 use Throwable;
 use WP_Error;
 use Zion\EmailGuard\Admin\Dashboard;
+use Zion\EmailGuard\Admin\JourneyDashboard;
+use Zion\EmailGuard\Analytics\Journeys;
 use Zion\EmailGuard\Audit\Logger;
 use Zion\EmailGuard\CLI\Commands;
 use Zion\EmailGuard\Database\Connection;
@@ -13,6 +15,7 @@ use Zion\EmailGuard\Database\Migrations;
 use Zion\EmailGuard\Frontend\Widget;
 use Zion\EmailGuard\Integrations\WooCommerce\Checkout;
 use Zion\EmailGuard\Integrations\WooCommerce\BlocksGate;
+use Zion\EmailGuard\Integrations\WooCommerce\JourneyTracking;
 use Zion\EmailGuard\Integrations\WordPress\Registration;
 use Zion\EmailGuard\Mail\Mailer;
 use Zion\EmailGuard\Privacy\Retention;
@@ -32,6 +35,7 @@ final class Plugin {
 			$c->set( Connection::class, static fn() => new Connection( $wpdb ) );
 			$c->set( Crypto::class, static fn() => new Crypto( wp_salt( 'auth' ) ) );
 			$c->set( Configuration::class, static fn() => new Configuration() );
+			$c->set( Journeys::class, static fn( Container $c ) => new Journeys( $c->get( Connection::class ) ) );
 			$c->set( Limiter::class, static fn( Container $c ) => new Limiter( $c->get( Connection::class ), $c->get( Crypto::class ) ) );
 			$c->set( SessionManager::class, static fn( Container $c ) => new SessionManager( $c->get( Connection::class ), $c->get( Crypto::class ) ) );
 			$c->set( Logger::class, static fn( Container $c ) => new Logger( $c->get( Connection::class ) ) );
@@ -53,7 +57,7 @@ final class Plugin {
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )
 			);
 			if ( class_exists( 'WooCommerce' ) ) {
-				$registry->register( new Checkout( $c->get( Guard::class ) ), new BlocksGate( $c->get( Guard::class ) ) );
+				$registry->register( new Checkout( $c->get( Guard::class ) ), new BlocksGate( $c->get( Guard::class ) ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ), new JourneyDashboard( $c->get( Journeys::class ) ) );
 			}
 		} catch ( Throwable $error ) {
 			ErrorHandler::report( $error );

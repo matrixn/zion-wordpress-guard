@@ -100,6 +100,6 @@ foreach ( $tables as $name ) {
 }
 Lifecycle::deactivate();
 $assert( ! wp_next_scheduled( 'zeg_cleanup' ), 'Deactivation clears cron.' );
-$assert( (int) get_option( 'zeg_schema_version' ) === 1, 'Deactivation preserves data.' );
+$assert( (int) get_option( 'zeg_schema_version' ) === Zion\EmailGuard\Database\Migrations::VERSION, 'Deactivation preserves data.' );
 Lifecycle::activate();
 WP_CLI::success( 'WordPress integration: ' . $assertions . ' assertions passed.' );

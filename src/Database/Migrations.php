@@ -6,7 +6,7 @@ namespace Zion\EmailGuard\Database;
 use RuntimeException;
 
 final class Migrations {
-	public const VERSION = 1;
+	public const VERSION = 2;
 
 	public function __construct( private readonly Connection $connection ) {}
 
@@ -27,6 +27,7 @@ final class Migrations {
 				'deliveries' => 'id bigint unsigned NOT NULL AUTO_INCREMENT, flow_id char(64) NOT NULL, status varchar(20) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY (id), KEY flow (flow_id), KEY created (created_at)',
 				'audit'      => 'id bigint unsigned NOT NULL AUTO_INCREMENT, event varchar(40) NOT NULL, subject_hash char(64) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY (id), KEY created (created_at), KEY event (event,created_at)',
 				'limits'     => 'bucket_hash char(64) NOT NULL, hits int unsigned NOT NULL, expires_at datetime NOT NULL, PRIMARY KEY (bucket_hash), KEY expiry (expires_at)',
+				'journeys'   => 'session_hash char(64) NOT NULL, cart_at datetime NULL, checkout_at datetime NULL, email_at datetime NULL, code_at datetime NULL, verified_at datetime NULL, submitted_at datetime NULL, created_at datetime NOT NULL, last_seen_at datetime NOT NULL, PRIMARY KEY (session_hash), KEY activity (last_seen_at)',
 			);
 			foreach ( $definitions as $name => $definition ) {
 				$table = $c->table( $name );

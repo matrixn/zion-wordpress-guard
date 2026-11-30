@@ -69,6 +69,9 @@ final class VerificationService {
 		if ( ! $sent ) {
 			throw new RuntimeException( 'Verification request cannot be processed.' );
 		}
+		if ( 'checkout' === $purpose ) {
+			do_action( 'zeg_checkout_code_sent', $session );
+		}
 		return $id;
 	}
 
@@ -105,6 +108,12 @@ final class VerificationService {
 			}
 		);
 		$this->audit->record( $valid ? 'verification_passed' : 'verification_failed', $session );
+		if ( $valid ) {
+			$flow = $c->row( $db->prepare( "SELECT purpose FROM `$flows` WHERE id=%s AND session_hash=%s", $id, $session ) );
+			if ( $flow && 'checkout' === $flow['purpose'] ) {
+				do_action( 'zeg_checkout_verified', $session );
+			}
+		}
 		return $valid;
 	}
 
