@@ -1,4 +1,4 @@
-# Implementation status — 0.2.0
+# Implementation status — 0.2.1
 
 Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 
@@ -10,20 +10,25 @@ Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integrat
 - `/status` is a CSRF-protected, payload-bounded, persistently rate-limited proof check. The server still authorizes every protected Store API request; UI state never grants authority.
 - Checkout is marked non-cacheable. Bootstrap failures also prevent native block rendering. Completed-order thank-you pages are preserved.
 - The versioned ZIP excludes all development dependencies and test fixtures. CI includes quality, database integration and HTTPS browser jobs. WooCommerce stubs strengthen static analysis of the optional integration.
+- Version 0.2.1 preserves pending-code instructions and explicit errors across background proof polling while continuing to update validation. The new regression fails against 0.2.0 and passes against the correction.
 
 ## Executed verification
 
 - Composer validation, PHP syntax checks, WordPress PHPCS, PHPStan level 5 and ESLint. PHPUnit: 11 tests / 21 assertions on local PHP 8.2.17 and 8.4.14; the foundation also passed PHP 8.5.13 and remains in the CI matrix.
-- Database suites on Linux PHP 8.2.36, 8.4.28 and 8.5.13: 46 WordPress assertions, 29 WooCommerce assertions and 11 new Blocks assertions per version, using WP 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13.
+- Database suites on Linux PHP 8.2.36, 8.4.28 and 8.5.13: 46 WordPress assertions, 29 WooCommerce assertions and 13 Blocks assertions per version (88 total), using WP 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13.
 - These cover actual account registration denial/success, OTP replay/exhaustion, email/session/purpose binding, generation replacement, expiry, persistent limits, origin/CSRF, mail failure, missing security table, lifecycle preservation and two-process OTP/proof contention.
 - Real Store API GET/POST/PUT requests against a non-empty cart return the plugin's 403 and leave order counts unchanged for unverified emails, including authenticated customers.
 - Chromium 159.0.8154.6 through Caddy HTTPS on localhost:9443: **2 browser tests passed** (guest and authenticated). Each proves there is no Checkout DOM or Checkout API initialization before verification, then verifies OTP, resumes native Checkout, checks secure/HttpOnly/SameSite cookie flags, changes the native contact email, checks WooCommerce validation, expires the server proof and confirms a reload cannot initialize Checkout. Order counts remain unchanged throughout.
-- Browser mail is intercepted in an isolated fixture. A known synthetic code is installed exclusively as a keyed challenge hash by a CLI-only test helper; the plugin has no OTP-disclosure/debug endpoint. No real mail, payment or public test site is used. Remote CI success is not inferred from local results.
+- Browser mail is intercepted in an isolated fixture. A known synthetic code is installed exclusively as a keyed challenge hash by a CLI-only test helper; the plugin has no OTP-disclosure/debug endpoint. Isolated tests send no real mail or payments. Separate authorized live delivery/registration/checkout results are recorded below. Remote CI success is not inferred from local results.
 
 ## Deployment and limits
 
-The user explicitly authorized browser deployment to the existing zion3d.ro administrator session on 2026-11-30. Version 0.2.0 was uploaded and activated; the admin health screen showed OK for PHP, HTTPS, schema, cron and all seven tables. See [deployment log](DEPLOYMENT-2026-11-30.md) for the observed UI results and uploaded archive checksum. Only plugin installation/activation and the plugin's managed schema/cron changed; core, themes, payment settings and existing orders were preserved. No production OTP email, payment or order was tested.
+The user explicitly authorized browser deployment to the existing zion3d.ro administrator session on 2026-11-30. Version 0.2.0 was uploaded and activated; the admin health screen showed OK for PHP, HTTPS, schema, cron and all seven tables. See [deployment log](DEPLOYMENT-2026-11-30.md) for the observed UI results and uploaded archive checksum. Only plugin installation/activation and the plugin's managed schema/cron changed; core, themes, payment settings and existing orders were preserved. At that initial deployment, no production OTP email, payment or order was tested.
 
-Remaining qualification: paid orders/payment callbacks/refunds, broad batch/HPOS/historical-version coverage, third-party registration/express/order-pay/subscription adapters, CDN/proxy combinations, stress/deadlock/migration recovery, real mail delivery, advanced audit/privacy export/erasure, translations and independent review. Multisite remains unsupported; the native SlotFill uses an explicitly experimental WooCommerce API.
+In the subsequent explicitly authorized live validation, real OTP delivery to the user's Gmail mailbox succeeded, public registration rejected missing/wrong verification and accepted the verified test alias as a Customer, and native Checkout resumed for both guest and authenticated sessions. No order was submitted and no payment was initiated; both test carts were restored. The approved test account remains. See [live validation](LIVE-VALIDATION-2026-11-30.md), including the minor feedback issue and mail-domain observation. The earlier deployment log is historical; live inbox delivery has now been exercised.
+
+The corrected 0.2.1 package was subsequently uploaded through WordPress and remained active. Its live health screen reported all checks OK, and the Orders screen remained empty. The live-validation document records the exact uploaded ZIP checksum and distinguishes the 0.2.0 live flows from the 0.2.1 local regression and deployment checks.
+
+Remaining qualification: paid orders/payment callbacks/refunds, broad batch/HPOS/historical-version coverage, third-party registration/express/order-pay/subscription adapters, CDN/proxy combinations, stress/deadlock/migration recovery, broader mail-provider qualification, advanced audit/privacy export/erasure, translations and independent review. Multisite remains unsupported; the native SlotFill uses an explicitly experimental WooCommerce API.
 
 Strict checkout is mandatory. Authenticated users receive no exemption. Checkout proofs are reusable for 15 minutes; registration proofs are single-use. Deactivation preserves security data. Tests use named disposable Docker projects and synthetic data; the browser profile publishes only a loopback HTTPS port.

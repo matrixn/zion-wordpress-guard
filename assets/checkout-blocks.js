@@ -37,12 +37,15 @@
     const [cooldown, setCooldown] = useState(0);
     const revision = useRef(0);
     const emailRef = useRef(email);
+    // User-action feedback belongs to the current email; background proof polling must not replace it.
+    const actionFeedback = useRef(false);
     // Update during render so in-flight responses cannot authorize a newly edited email.
     emailRef.current = email;
     const inputId = useId();
     useEffect(() => {
       const epoch = ++revision.current;
       let live = true;
+      actionFeedback.current = false;
       setFlow(''); setOtp(''); setVerified(false); setValidity(false);
       setMessage(verificationMessage);
       const check = async () => {
@@ -51,10 +54,11 @@
           const result = await client.request('status', { email, purpose: 'checkout' });
           if (!live || epoch !== revision.current) return;
           setVerified(result.verified === true); setValidity(result.verified === true);
-          setMessage(result.verified ? __('Billing email verified.', 'zion-email-guard') : verificationMessage);
+          if (!actionFeedback.current) setMessage(result.verified ? __('Billing email verified.', 'zion-email-guard') : verificationMessage);
         } catch (error) {
           if (!live || epoch !== revision.current) return;
-          setVerified(false); setValidity(false); setMessage(error.message);
+          setVerified(false); setValidity(false);
+          if (!actionFeedback.current) setMessage(error.message);
         }
       };
       const debounce = setTimeout(check, 300);
@@ -70,6 +74,7 @@
     }, [cooldown]);
     async function sendCode() {
       const requestedEmail = email;
+      actionFeedback.current = true;
       setBusy(true); setFlow(''); setVerified(false); setValidity(false);
       try {
         const result = await client.request('challenge', { email: requestedEmail, purpose: 'checkout' });
@@ -81,6 +86,7 @@
     }
     async function verifyCode() {
       const requestedEmail = email;
+      actionFeedback.current = true;
       setBusy(true);
       try {
         await client.request('verify', { flow, otp });

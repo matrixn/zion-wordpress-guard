@@ -27,3 +27,5 @@ Read this file before every implementation stage. Standalone GPL-2.0-or-later Wo
 - Update README.md, CHANGELOG.md and docs/IMPLEMENTATION-STATUS.md each stage. Keep docs/ARCHITECTURE.md, THREAT-MODEL.md, ROADMAP.md and COMPATIBILITY.md accurate. Clearly distinguish foundation from production readiness.
 - No paid external service required. Turnstile optional; never treat it as email proof. Preserve data on deactivation/uninstall until an explicit erasure policy exists.
 - Commit only intended source and lockfiles, never vendor/node_modules, secrets or runtime data. User authorized commit and push to origin main for this initial stage.
+- Version bumps must change project-owned metadata only; never globally replace version strings in dependency lockfiles. Validate npm installation with an empty task-local cache when lock metadata changes.
+- Order-creation acceptance counters must explicitly include `wc-checkout-draft`; validate the counter against a disposable internal draft fixture inside the isolated test environment. An empty production Orders screen alone is not proof of database-wide draft absence.

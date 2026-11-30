@@ -6,7 +6,7 @@ Standalone WordPress and WooCommerce email ownership verification by [Zion3D](ht
 
 | Property | Value |
 | --- | --- |
-| Version | 0.2.0 |
+| Version | 0.2.1 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -55,12 +55,14 @@ The Docker test project is named `zeg-foundation-tests` and uses isolated MariaD
 
 WP-CLI: `wp zion-email-guard health` and `wp zion-email-guard cleanup`.
 
-Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.2.0.zip`. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. The browser test environment binds HTTPS only on localhost:9443 with a test certificate; its known synthetic OTP is installed as a keyed hash by a CLI-only fixture, never returned by a product endpoint or persisted as plaintext.
+Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.2.1.zip`. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. The browser test environment binds HTTPS only on localhost:9443 with a test certificate; its known synthetic OTP is installed as a keyed hash by a CLI-only fixture, never returned by a product endpoint or persisted as plaintext.
 
 ## Scope and limits
 
 Administrative user provisioning, direct third-party `wp_insert_user()` calls, custom registration APIs, social login, multisite, order-pay, express wallets and subscription renewals require explicit adapters and acceptance tests. No universal low-level pre-insert WordPress veto is claimed. Default privileged WordPress REST user creation retains WordPress capability checks. Checkout proofs are reusable for 15 minutes to support checkout retries; registration proofs are consumed once. There is no permanent verified flag on user accounts.
 
-Turnstile is a documented optional extension boundary, not an implemented integration. Advanced audit search/export, privacy exporter/eraser, real mail delivery tests and a broad compatibility/payment matrix are future stages. The native integration uses WooCommerce's documented experimental OrderMeta SlotFill and must be requalified if WooCommerce changes that API. Deactivation stops cleanup and preserves records; uninstall deliberately preserves data until an explicit erasure workflow exists.
+Turnstile is a documented optional extension boundary, not an implemented integration. Advanced audit search/export, privacy exporter/eraser, broader mail-provider qualification and a broad compatibility/payment matrix are future stages. The native integration uses WooCommerce's documented experimental OrderMeta SlotFill and must be requalified if WooCommerce changes that API. Deactivation stops cleanup and preserves records; uninstall deliberately preserves data until an explicit erasure workflow exists.
 
 See [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT-MODEL.md), [roadmap](docs/ROADMAP.md), [security policy](SECURITY.md) and [changelog](CHANGELOG.md).
+
+Authorized [live validation on 2026-11-30](docs/LIVE-VALIDATION-2026-11-30.md) confirmed real Gmail OTP delivery, verified public customer registration and guest/authenticated native Checkout initialization without order submission or payment. Version 0.2.1 also keeps pending-code instructions and verification errors visible during background status refresh.

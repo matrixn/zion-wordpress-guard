@@ -18,6 +18,7 @@ $before   = wc_get_orders(
 	array(
 		'limit'    => 1,
 		'paginate' => true,
+		'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 	)
 )->total;
 $renders  = 0;
@@ -36,6 +37,7 @@ $assert(
 		array(
 			'limit'    => 1,
 			'paginate' => true,
+			'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 		)
 	)->total === $before,
 	'Rendering gate creates no order or draft.'
@@ -68,4 +70,21 @@ $assert( true === $controller->permission( $request ), 'Status requires session 
 $response = $controller->handle( 'status', $request );
 $assert( false === $response->get_data()['verified'], 'Expired proof status is false.' );
 remove_filter( 'render_block_data', $observer );
+$count_all_orders = static fn(): int => (int) wc_get_orders(
+	array(
+		'limit'    => 1,
+		'paginate' => true,
+		'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
+	)
+)->total;
+// Prove that our counter sees internal drafts, which WooCommerce's default status list can omit.
+$fixture_order = new WC_Order();
+try {
+	$fixture_order->set_status( 'checkout-draft' );
+	$fixture_order->save();
+	$assert( 'checkout-draft' === $fixture_order->get_status() && $count_all_orders() === $before + 1, 'Internal checkout drafts are included in acceptance counters.' );
+} finally {
+	$fixture_order->delete( true );
+}
+$assert( $count_all_orders() === $before, 'Disposable draft fixture removed after counter validation.' );
 WP_CLI::success( 'Blocks integration: ' . $assertions . ' assertions passed.' );

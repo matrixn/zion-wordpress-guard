@@ -2,7 +2,7 @@
 Contributors: matrixn
 Tags: email verification, security, registration, woocommerce, otp
 Requires PHP: 8.2
-Stable tag: 0.2.0
+Stable tag: 0.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -21,6 +21,9 @@ HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks i
 3. Use [zion_email_guard] or [zion_email_guard purpose="checkout"] as needed.
 
 == Changelog ==
+
+= 0.2.1 =
+Preserve verification instructions and errors while background proof checks run; add regressions and live validation evidence.
 
 = 0.2.0 =
 Native Checkout Blocks pre-render gate, verification SlotFill, validation-store checks, cart-only resumption, proof-status endpoint and HTTPS browser tests.

@@ -50,4 +50,6 @@ The foundation does not claim a universal veto for `wp_insert_user`, custom APIs
 
 Checkout responses have no-cache headers and `DONOTCACHEPAGE`; edge caches must honor checkout exclusions. No page content, theme or core file edits are needed. Browser fixtures and their test mail interception are excluded from release packaging. The experimental WooCommerce SlotFill API is an explicit compatibility boundary.
 
+In 0.2.1, action feedback belongs to the current email address and remains visible while background status checks refresh validation. Email edits reset that feedback. Neither pending-code text nor a preserved verification error can grant proof validity; the server response still controls the validation state.
+
 Reference contracts: [WordPress registration errors](https://developer.wordpress.org/reference/hooks/registration_errors/), [REST endpoints](https://developer.wordpress.org/rest-api/extending-the-rest-api/adding-custom-endpoints/), [WooCommerce checkout API](https://developer.woocommerce.com/docs/apis/store-api/resources-endpoints/checkout). WooCommerce draft timing varies by version; test concrete versions rather than assuming a late checkout hook is sufficient.

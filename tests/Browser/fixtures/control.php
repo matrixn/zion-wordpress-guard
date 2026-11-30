@@ -20,6 +20,7 @@ if ( 'info' === $operation ) {
 			array(
 				'limit'    => 1,
 				'paginate' => true,
+				'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 			)
 		)->total
 	);

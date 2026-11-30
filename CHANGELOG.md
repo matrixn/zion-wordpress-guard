@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.1 — 2026-11-30
+
+- Preserve pending-code instructions and explicit verification errors during background proof polling and tab visibility refresh. Proof validity and checkout blocking still update immediately from server results.
+- Add browser regressions for background refresh after sending a code and after a wrong code, followed by successful verification.
+- Correct the inherited yocto-queue lockfile entry to published 0.1.0 metadata so clean-cache installs do not request a nonexistent 0.2.0 archive. Runtime plugin files are unaffected.
+- Include internal checkout-draft orders explicitly in acceptance counters and prove detection with an isolated disposable draft fixture.
+- Record authorized production Gmail delivery, duplicate/unverified registration rejection, wrong-code rejection, verified customer creation and guest/authenticated Checkout Blocks resumption without orders or payments. Personal recipient addresses and OTPs are excluded from documentation.
+
 ## 0.2.0 — 2026-11-30
 
 - Gate native Checkout Blocks before its PHP render callback and browser initialization until a session/email/purpose-bound proof exists.

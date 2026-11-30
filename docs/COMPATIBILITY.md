@@ -10,6 +10,7 @@ Evidence collected on 2026-11-29 and 2026-11-30 from this workspace. Only the co
 | Linux PHP 8.5.13 | PHPUnit: 11 tests / 21 assertions passed |
 | WordPress 7.1.5 without WooCommerce, Linux PHP 8.2.36 / 8.4.28 / 8.5.13, MariaDB 11.4.13 | Activation/schema, health, public registration, OTP state, rate limits, origin/CSRF, mail failure, storage failure, expiry, concurrency, data preservation |
 | WordPress 7.1.5 + WooCommerce 11.3.1, same database/PHP lines | Customer-registration/classic checkout gates, Store API pre-callback filtering, actual rejected GET/POST/PUT checkout dispatch with non-empty cart, no persisted drafts/orders; authenticated rejection |
+| zion3d.ro, WordPress 7.1.5 + WooCommerce 11.3.1 | Authorized real Gmail OTP delivery, wrong-code rejection, verified native public customer registration and guest/authenticated Checkout Blocks initialization; no order submission or payment. See LIVE-VALIDATION-2026-11-30.md. |
 
 The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained successfully from their normal download endpoints during testing. PHP Docker tags and MariaDB 11.4 are moving tags; each release must record resolved patch versions and rerun acceptance. The implementation-status document records final run results. CI defines PHP 8.2, 8.4 and 8.5 jobs; no remote CI success is implied by configuration alone.
 
@@ -19,6 +20,8 @@ The test harness pins WP 7.1.5 and WooCommerce 11.3.1 by default, obtained succe
 - Frontend HTTPS/cookie behavior was exercised with Chromium 159.0.8154.6 through a localhost-only Caddy proxy and test TLS certificate. Production CDN/proxy combinations remain unqualified. Origin checks use `home_url()`; TLS termination must expose correct WordPress HTTPS state without trusting arbitrary forwarded headers.
 - Checkout Blocks has a native pre-render gate, OrderMeta SlotFill and validation-store integration with automatic cart-only resumption. Tested on WooCommerce 11.3.1. Its ExperimentalOrderMeta API is version-sensitive and must be requalified after changes.
 - Classic checkout validation and verified customer creation were exercised. A complete paid order, payment callback, refund and guest/authenticated browser checkout matrix was not tested.
+- Version 0.2.1's feedback regression fails with the 0.2.0 browser script and passes after the correction. Background status refresh still updates validation while preserving pending-code instructions and explicit errors.
+- Acceptance counters explicitly include internal `wc-checkout-draft` orders; a disposable draft fixture verifies that they are counted and removed. Production validation records the observed Orders screen and no order submission; it does not claim a direct production-database audit.
 - Store API batch/alternate route encodings, HPOS-specific scenarios, multisite, caching/proxy combinations, MySQL versus MariaDB, historical WP/WooCommerce versions, PHP 8.3 and other third-party registration/checkout integrations have no completed acceptance matrix.
 - Multisite activation is explicitly rejected. Privileged admin/CLI provisioning and direct third-party `wp_insert_user()` are outside public registration adapters. Order-pay, express wallets and subscriptions are unsupported until individually integrated.
 

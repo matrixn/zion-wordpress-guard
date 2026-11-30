@@ -24,6 +24,7 @@ $before = wc_get_orders(
 	array(
 		'limit'    => 1,
 		'paginate' => true,
+		'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 	)
 )->total;
 foreach ( array( 'GET', 'POST', 'PUT', 'PATCH' ) as $method ) {
@@ -39,6 +40,7 @@ $after = wc_get_orders(
 	array(
 		'limit'    => 1,
 		'paginate' => true,
+		'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 	)
 )->total;
 $assert( $before === $after, 'Gates did not create orders.' );
@@ -65,6 +67,7 @@ $after_dispatch = wc_get_orders(
 	array(
 		'limit'    => 1,
 		'paginate' => true,
+		'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 	)
 )->total;
 $assert( $before === $after_dispatch, 'Real rejected Store API requests created no draft or regular orders.' );
@@ -92,6 +95,7 @@ $assert(
 		array(
 			'limit'    => 1,
 			'paginate' => true,
+			'status'   => array_merge( array_keys( wc_get_order_statuses() ), array( 'wc-checkout-draft' ) ),
 		)
 	)->total === $before,
 	'Authenticated rejection created no order.'

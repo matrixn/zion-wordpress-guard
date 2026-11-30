@@ -11,6 +11,16 @@ function control(operation, flow = '') {
   return result.trim().split('\n').at(-1);
 }
 
+async function refreshProof(page) {
+  const checked = page.waitForResponse((result) => result.url().endsWith('/zion-email-guard/v1/status'));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  const response = await checked;
+  expect(response.ok()).toBeTruthy();
+  await response.finished();
+  // Let the refresh's promise handlers and React paint complete before asserting retained feedback.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
 async function verify(page, email) {
   const widget = page.locator('.zeg-blocks-verification');
   if (email) await widget.getByLabel('Billing email', { exact: true }).fill(email);
@@ -19,7 +29,19 @@ async function verify(page, email) {
   const response = await sent;
   expect(response.ok()).toBeTruthy();
   const { flow } = await response.json();
+  await expect(widget.getByRole('status')).toHaveText('Code sent. Check your inbox. The code expires in 10 minutes.');
+  // Reproduce a returning user/tab's background proof refresh while its OTP is still pending.
+  await refreshProof(page);
+  await expect(widget.getByRole('status')).toHaveText('Code sent. Check your inbox. The code expires in 10 minutes.');
+  await expect(widget.getByLabel('Verification code', { exact: true })).toBeVisible();
   control('seed', flow);
+  // Background checks must preserve explicit verification failures too, without granting checkout.
+  await widget.getByLabel('Verification code', { exact: true }).fill('000000');
+  await widget.getByRole('button', { name: 'Verify and continue', exact: true }).click();
+  await expect(widget.getByRole('status')).toHaveText('Verify your email with Zion Email Guard before continuing.');
+  await refreshProof(page);
+  await expect(widget.getByRole('status')).toHaveText('Verify your email with Zion Email Guard before continuing.');
+  await expect(page.locator('.zeg-blocks-gate')).toBeVisible();
   await widget.getByLabel('Verification code', { exact: true }).fill('123456');
   await widget.getByRole('button', { name: 'Verify and continue', exact: true }).click();
   await expect(page.locator('[data-block-name="woocommerce/checkout"]')).toBeVisible();

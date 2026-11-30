@@ -62,7 +62,7 @@ final class Dashboard implements Integration {
 		$c      = $this->connection;
 		$table  = $c->table( 'audit' );
 		$events = $c->db->get_results( "SELECT event,created_at FROM `$table` ORDER BY id DESC LIMIT 50", ARRAY_A );
-		echo '<div class="wrap"><h1>Zion Email Guard</h1><p>Verify first. Trust by design.</p><p>' . esc_html__( 'Version 0.2.0 — strict checkout verification is mandatory. Qualify payment and third-party integrations before enabling them.', 'zion-email-guard' ) . '</p><h2>' . esc_html__( 'Health', 'zion-email-guard' ) . '</h2><ul>';
+		echo '<div class="wrap"><h1>Zion Email Guard</h1><p>Verify first. Trust by design.</p><p>' . esc_html__( 'Version 0.2.1 — strict checkout verification is mandatory. Qualify payment and third-party integrations before enabling them.', 'zion-email-guard' ) . '</p><h2>' . esc_html__( 'Health', 'zion-email-guard' ) . '</h2><ul>';
 		foreach ( $this->health->inspect() as $name => $ok ) {
 			echo '<li>' . esc_html( $name ) . ': ' . esc_html( $ok ? 'OK' : 'FAIL' ) . '</li>';
 		}
