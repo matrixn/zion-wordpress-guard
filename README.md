@@ -4,6 +4,8 @@
 
 Standalone WordPress and WooCommerce email ownership verification by [Zion3D](https://zion3d.ro).
 
+Version 0.4.0 was [deployed and checked on zion3d.ro](docs/DEPLOYMENT-0.4.0-2026-11-30.md) at the user's explicit request. The record distinguishes live health/preview/integrity checks from isolated mail/checkout tests.
+
 | Property | Value |
 | --- | --- |
 | Version | 0.4.0 |
