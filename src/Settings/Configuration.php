@@ -4,6 +4,64 @@ declare(strict_types=1);
 namespace Zion\EmailGuard\Settings;
 
 final class Configuration {
+	public const CONTROL = array(
+		'enabled'                => true,
+		'registration'           => true,
+		'checkout'               => true,
+		'guest'                  => true,
+		'authenticated'          => true,
+		'otp_expiry'             => 600,
+		'flow_lifetime'          => 1800,
+		'lockout'                => 600,
+		'proof_lifetime'         => 900,
+		'expiring_soon'          => 120,
+		'erase_uninstall'        => false,
+		'debug'                  => false,
+		'appearance_logo'        => 0,
+		'primary_color'          => '',
+		'accent_color'           => '',
+		'button_color'           => '',
+		'border_radius'          => 20,
+		'overlay_opacity'        => 72,
+		'animation'              => 'normal',
+		'public_prompt'          => '',
+		'public_success'         => '',
+		'public_cancel'          => true,
+		'recipient_display'      => 'masked',
+		'show_request_reference' => true,
+	);
+
+	public function control(): array {
+		$value = get_option( 'zeg_control', array() );
+		return array_replace( self::CONTROL, array_intersect_key( is_array( $value ) ? $value : array(), self::CONTROL ) );
+	}
+
+	public function checkout_signup(): bool {
+		return class_exists( 'WooCommerce' ) && 'yes' === get_option( 'woocommerce_enable_signup_and_login_from_checkout' );
+	}
+
+	public function protected( string $purpose ): bool {
+		$p = $this->control();
+		if ( false === $p['enabled'] ) {
+			return false;
+		}
+		if ( 'registration' === $purpose ) {
+			return false !== $p['registration'];
+		}
+		if ( ! is_user_logged_in() && $p['registration'] && $this->checkout_signup() ) {
+			return true;
+		}
+		return false !== $p['checkout'] && false !== ( is_user_logged_in() ? $p['authenticated'] : $p['guest'] );
+	}
+
+	public function presentation(): array {
+		$p              = $this->control();
+		$keys           = array( 'primary_color', 'accent_color', 'button_color', 'border_radius', 'overlay_opacity', 'animation', 'public_prompt', 'public_success' );
+		$result         = array_intersect_key( $p, array_flip( $keys ) );
+		$result['logo'] = $p['appearance_logo'] ? (string) wp_get_attachment_image_url( (int) $p['appearance_logo'], 'thumbnail' ) : '';
+		return array_merge( $this->frontend(), $result );
+	}
+
 	public const FRONTEND = array(
 		'mode'            => 'modal',
 		'theme'           => 'auto',

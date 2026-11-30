@@ -9,7 +9,7 @@ use Zion\EmailGuard\Settings\Configuration;
 final class CustomerIdentity {
 	private const META = '_zeg_verified_email_v1';
 
-	public function __construct( private readonly Crypto $crypto, private readonly Configuration $configuration ) {}
+	public function __construct( private readonly Crypto $crypto, private readonly Configuration $configuration, private readonly ?\Zion\EmailGuard\Database\Connection $connection = null ) {}
 
 	public function register(): void {
 		add_action( 'profile_update', array( $this, 'invalidate_changed_email' ), 10, 2 );
@@ -60,6 +60,17 @@ final class CustomerIdentity {
 
 	private function account( \WP_User $user ): string {
 		return $this->crypto->digest( 'identity-account', strtolower( trim( $user->user_email ) ) );
+	}
+
+	public function exempt( int $user_id, string $email ): bool {
+		$user = $user_id > 0 && $this->connection ? get_userdata( $user_id ) : false;
+		if ( ! $user || ! $this->connection || strtolower( trim( $user->user_email ) ) !== Email::normalize( $email ) ) {
+			return false;
+		}
+		$c     = $this->connection;
+		$table = $c->table( 'exemptions' );
+		$row   = $c->row( $c->db->prepare( "SELECT account_hash FROM `$table` WHERE user_id=%d AND expires_at>UTC_TIMESTAMP()", $user_id ) );
+		return $row && hash_equals( $row['account_hash'], $this->crypto->digest( 'exemption-account', strtolower( trim( $user->user_email ) ) ) );
 	}
 
 	private function sign( int $user_id, array $record ): string {

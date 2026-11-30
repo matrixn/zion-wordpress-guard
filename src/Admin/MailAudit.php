@@ -51,7 +51,7 @@ final class MailAudit implements Integration {
 			return $old;
 		}
 		$result = array();
-		foreach ( array( 'brand', 'subject', 'sender_name', 'sender_email', 'logo_url', 'locale' ) as $key ) {
+		foreach ( array( 'brand', 'subject', 'sender_name', 'sender_email', 'logo_url', 'locale', 'header', 'footer' ) as $key ) {
 			$value          = is_string( $input[ $key ] ?? null ) ? $input[ $key ] : '';
 			$result[ $key ] = substr( sanitize_text_field( $value ), 0, 'logo_url' === $key ? 2048 : 200 );
 		}
@@ -68,6 +68,16 @@ final class MailAudit implements Integration {
 		$result['logo_url'] = 'https' === wp_parse_url( $result['logo_url'], PHP_URL_SCHEME ) ? esc_url_raw( $result['logo_url'], array( 'https' ) ) : '';
 		$result['locale']   = in_array( $result['locale'], array( 'ro', 'en' ), true ) ? $result['locale'] : '';
 		return $result;
+	}
+
+	public function send_test( string $input ): string {
+		$email = Email::normalize( $input );
+		$this->limiter->enforce( 'admin-mail:' . get_current_user_id(), 3, 3600 );
+		$this->send_policy->reserve( $this->crypto->digest( 'email', $email ), $this->actor(), 'test', ( new \Zion\EmailGuard\Security\ClientIp( new \Zion\EmailGuard\Settings\Configuration() ) )->extract( $_SERVER ) );
+		$row = $this->connection->transaction( fn(): array => $this->delivery->reserve( $this->crypto->token(), 0, 'test', $email ) );
+		$this->audit->record( 'test_email_requested', $this->actor(), $this->delivery->context( $row, 'test' ) );
+		$result = $this->delivery->dispatch( (int) $row['id'], $email, '123456' );
+		return 'accepted' === $result->status ? __( 'Test accepted by transport. Inbox delivery is not confirmed. The dummy code grants no verification.', 'zion-email-guard' ) : __( 'Test failed or its transport result is uncertain. Inspect the delivery record.', 'zion-email-guard' );
 	}
 
 	public function initialize(): void {
@@ -98,21 +108,27 @@ final class MailAudit implements Integration {
 			wp_die( esc_html__( 'This administrative request could not be verified.', 'zion-email-guard' ), '', array( 'response' => 403 ) );
 		}
 		$action = is_string( $_POST['zeg_action'] ) ? sanitize_key( $_POST['zeg_action'] ) : '';
+		$needed = match ( $action ) {
+			'reveal' => Capabilities::REVEAL, 'export' => Capabilities::EXPORT, 'integrity' => Capabilities::SECURITY,
+			'preview', 'test' => Capabilities::SETTINGS, default => Capabilities::LOGS,
+		};
+		if ( ! Capabilities::permits( $needed ) ) {
+			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ), '', array( 'response' => 403 ) );
+		}
 		try {
 			$this->limiter->enforce( 'admin-audit:' . get_current_user_id(), 120, 3600 );
 			if ( 'preview' === $action ) {
 				$this->audit->record( 'template_preview', $this->actor(), array( 'reason' => 'test' ) );
 				$this->preview = ( new EmailTemplate() )->render( 'preview@example.invalid', '123456', $this->crypto->token() . '@preview.invalid' )->html;
 			} elseif ( 'test' === $action ) {
-				$email = Email::normalize( is_string( $_POST['email'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '' );
-				$this->limiter->enforce( 'admin-mail:' . get_current_user_id(), 3, 3600 );
-				$this->send_policy->reserve( $this->crypto->digest( 'email', $email ), $this->actor(), 'test', ( new \Zion\EmailGuard\Security\ClientIp( new \Zion\EmailGuard\Settings\Configuration() ) )->extract( $_SERVER ) );
-				$row = $this->connection->transaction( fn(): array => $this->delivery->reserve( $this->crypto->token(), 0, 'test', $email ) );
-				$this->audit->record( 'test_email_requested', $this->actor(), $this->delivery->context( $row, 'test' ) );
-				$result         = $this->delivery->dispatch( (int) $row['id'], $email, '123456' );
-				$this->feedback = 'accepted' === $result->status ? __( 'Test accepted by transport. Inbox delivery is not confirmed. The dummy code grants no verification.', 'zion-email-guard' ) : __( 'Test failed or its transport result is uncertain. Inspect the delivery record.', 'zion-email-guard' );
+				$this->feedback = $this->send_test( is_string( $_POST['email'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '' );
 			} elseif ( 'reveal' === $action ) {
-				$this->revealed = $this->recipients->reveal( is_string( $_POST['recipient'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['recipient'] ) ) : '' );
+				$flow   = is_string( $_POST['recipient'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['recipient'] ) ) : '';
+				$table  = $this->connection->table( 'deliveries' );
+				$record = preg_match( '/^[a-f0-9]{64}$/D', $flow ) ? $this->connection->row( $this->connection->db->prepare( "SELECT recipient_hash FROM `$table` WHERE flow_id=%s ORDER BY id DESC LIMIT 1", $flow ) ) : null;
+				if ( $record ) {
+					$this->revealed = $this->recipients->reveal( $record['recipient_hash'] );
+				}
 			} elseif ( 'search' === $action ) {
 				$this->search = $this->crypto->digest( 'email', Email::normalize( is_string( $_POST['email'] ?? null ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '' ) );
 				$this->audit->record(
@@ -127,7 +143,7 @@ final class MailAudit implements Integration {
 				$this->audit->record( 'logs_exported', $this->actor(), array( 'reason' => 'manual' ) );
 				header( 'Content-Type: application/json; charset=utf-8' );
 				header( 'Content-Disposition: attachment; filename="zion-email-guard-audit.json"' );
-				echo wp_json_encode( $this->rows( 'audit', 500, 0 ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON download, bounded selected fields; not HTML.
+				echo wp_json_encode( array_map( static fn( array $entry ): array => array_diff_key( $entry, array_flip( array( 'recipient_hash', 'request_hash', 'prev_hash', 'entry_hash', 'metadata' ) ) ), $this->rows( 'audit', 500, 0 ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Allowlisted JSON download.
 				exit;
 			} elseif ( 'integrity' === $action ) {
 				$result         = $this->audit->integrity();
@@ -140,7 +156,7 @@ final class MailAudit implements Integration {
 	}
 
 	public function rows( string $kind, int $limit, int $after ): array {
-		if ( ! current_user_can( 'manage_options' ) || ! in_array( $kind, array( 'audit', 'deliveries' ), true ) ) {
+		if ( ! Capabilities::permits( Capabilities::LOGS ) || ! in_array( $kind, array( 'audit', 'deliveries' ), true ) ) {
 			throw new \RuntimeException( 'Audit access denied.' );
 		}
 		$c          = $this->connection;
@@ -155,6 +171,11 @@ final class MailAudit implements Integration {
 		if ( $c->db->last_error ) {
 			throw new \RuntimeException( 'Audit read unavailable.' );
 		}
+		if ( 'hidden' === ( new \Zion\EmailGuard\Settings\Configuration() )->control()['recipient_display'] ) {
+			foreach ( $rows as &$entry ) {
+				$entry['masked'] = null;
+			}
+		}
 		return $rows;
 	}
 
@@ -167,7 +188,7 @@ final class MailAudit implements Integration {
 	}
 
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! Capabilities::permits( Capabilities::LOGS ) || ! Capabilities::permits( Capabilities::SETTINGS ) ) {
 			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
 		}
 		echo '<div class="wrap"><h1>' . esc_html__( 'Zion Email Guard — email and audit', 'zion-email-guard' ) . '</h1><p>' . esc_html__( 'Accepted means transport acceptance, never confirmed inbox delivery. Preview and test use a dummy code with no verification authority.', 'zion-email-guard' ) . '</p>';
@@ -204,8 +225,8 @@ final class MailAudit implements Integration {
 			$rows = $this->rows( $kind, 50, $after );
 			foreach ( $rows as $row ) {
 				echo '<tr><td>' . esc_html( $row['created_at'] ) . '</td><td>' . esc_html( ( $row['event'] ?? $row['status'] ) . ' / ' . $row['reason'] . ( isset( $row['occurrences'] ) ? ' ×' . $row['occurrences'] : '' ) ) . '</td><td>' . esc_html( $row['masked'] ?? '—' );
-				if ( ! empty( $row['recipient_hash'] ) && ! empty( $row['masked'] ) ) {
-					$this->action( 'reveal', __( 'Reveal (audited)', 'zion-email-guard' ), '<input type="hidden" name="recipient" value="' . esc_attr( $row['recipient_hash'] ) . '">' );
+				if ( ! empty( $row['flow_id'] ) && ! empty( $row['masked'] ) && Capabilities::permits( Capabilities::REVEAL ) ) {
+					$this->action( 'reveal', __( 'Reveal (audited)', 'zion-email-guard' ), '<input type="hidden" name="recipient" value="' . esc_attr( $row['flow_id'] ) . '">' );
 				}
 				echo '</td><td><small>' . esc_html( $row['purpose'] . ' g' . $row['generation'] . ' / ' . ( $row['correlation_id'] ?? $row['message_id'] ) ) . '</small></td></tr>';
 			}

@@ -10,13 +10,21 @@ use Zion\EmailGuard\Verification\VerificationService;
 final class Guard {
 	public function __construct( private readonly VerificationService $verification ) {}
 
-	public function provisioning_allowed(): bool {
+	public function provisioning_allowed( string $purpose = 'registration' ): bool {
 		try {
-			$this->verification->record_provisioning();
+			$this->verification->record_provisioning( $purpose );
 			return true;
 		} catch ( Throwable $error ) {
 			ErrorHandler::report( $error );
 			return false;
+		}
+	}
+
+	public function associate( string $email, string $purpose, int $user_id, int $order_id, string $submission ): void {
+		try {
+			$this->verification->associate( $email, $purpose, $user_id, $order_id, $submission );
+		} catch ( Throwable $error ) {
+			ErrorHandler::report( $error );
 		}
 	}
 

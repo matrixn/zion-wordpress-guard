@@ -1,5 +1,7 @@
 # Threat model
 
+Control Center separates aggregate access, log reading, recipient disclosure, exports, settings and security mutations. Its private POST routes require a WordPress REST nonce and return no-store responses. Timeline and export SQL projects allowlisted metadata. Exemptions are time-bounded and limited to the exact authenticated account and address. They cannot establish proof or remembered identity. Failed admin access from identifiable actors is aggregated to bound ledger growth.
+
 The 0.6.0 interface uses text nodes for recipient addresses and error messages, and static SVG paths without template interpolation. Client deadlines, appearance and dialog flags do not grant authority. The change endpoint requires the active session and CSRF, consumes the server change quota and revokes incompatible unclaimed proofs under the session lock. Closing and reopening the dialog never spends a mail budget.
 
 Version 0.5.0 checks the normalized address after customer-data filters and before WordPress user persistence. Multi-request proof reuse is prevented by an atomic submission claim. Account creation from the same checkout has a separate one-time claim. Strict mode binds the normal WooCommerce cookie session and checks new-order Store API requests before callbacks. Token-only checkout and unqualified Blocks versions fail closed. Standard mode deliberately permits unverified intermediate drafts while still protecting submission and payment. See [INTEGRATIONS.md](INTEGRATIONS.md) for the exact gateway and provisioning boundaries.

@@ -20,7 +20,7 @@ final class JourneyDashboard implements Integration {
 	}
 
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! Capabilities::permits( Capabilities::LOGS ) ) {
 			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
 		}
 		echo '<div class="wrap"><h1>' . esc_html__( 'Cart and checkout sessions', 'zion-email-guard' ) . '</h1><p>' . esc_html__( 'Latest 100 anonymous verification sessions. Inactive means no observed activity for 30 minutes, not proven abandonment. Submitted means an order was submitted, not paid. Times are UTC.', 'zion-email-guard' ) . '</p><p>' . esc_html__( 'Email addresses and IP addresses are not stored here. Email entered and page visits are browser observations; only server-side verification and order hooks mark verified/submitted. Blocked scripts and expired cookies can leave gaps.', 'zion-email-guard' ) . '</p>';

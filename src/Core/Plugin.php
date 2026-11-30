@@ -7,6 +7,13 @@ use Throwable;
 use WP_Error;
 use Zion\EmailGuard\Admin\Dashboard;
 use Zion\EmailGuard\Admin\JourneyDashboard;
+use Zion\EmailGuard\Admin\Capabilities;
+use Zion\EmailGuard\Admin\ControlActions;
+use Zion\EmailGuard\Admin\ControlApi;
+use Zion\EmailGuard\Admin\ControlCenter;
+use Zion\EmailGuard\Admin\ControlData;
+use Zion\EmailGuard\Admin\ControlSettings;
+use Zion\EmailGuard\Admin\MailAudit;
 use Zion\EmailGuard\Analytics\Journeys;
 use Zion\EmailGuard\Audit\Logger;
 use Zion\EmailGuard\CLI\Commands;
@@ -62,19 +69,28 @@ final class Plugin {
 			if ( (int) get_option( 'zeg_schema_version', 0 ) !== Migrations::VERSION ) {
 				( new Migrations( $c->get( Connection::class ) ) )->migrate();
 			}
-			$identity = new \Zion\EmailGuard\Verification\CustomerIdentity( $c->get( Crypto::class ), $c->get( Configuration::class ) );
+			add_action( 'init', array( Capabilities::class, 'install' ), 0 );
+			$identity = new \Zion\EmailGuard\Verification\CustomerIdentity( $c->get( Crypto::class ), $c->get( Configuration::class ), $c->get( Connection::class ) );
 			$identity->register();
-			$registration = new Registration( $c->get( Guard::class ), $identity, $c->get( Connection::class ) );
+			$registration = new Registration( $c->get( Guard::class ), $identity, $c->get( Connection::class ), $c->get( Configuration::class ) );
+			$mail         = new MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) );
+			$security     = new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) );
+			$control      = new ControlData( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) );
+			$actions      = new ControlActions( $c->get( Connection::class ), $c->get( Logger::class ), $control, $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( Retention::class ), $c->get( Crypto::class ) );
+			$settings     = new ControlSettings( $c->get( Configuration::class ), $security, $mail, $c->get( Logger::class ), $control );
 			$registry     = new IntegrationRegistry();
 			$registry->register(
 				new ClientAssets(),
-				new \Zion\EmailGuard\Admin\MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) ),
+				$mail,
+				new ControlCenter(),
+				new ControlApi( $control, $actions, $settings, $mail, $c->get( HealthCheck::class ), $c->get( Logger::class ), $c->get( Crypto::class ) ),
 				$registration,
 				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ), $identity ),
-				new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
+				$security,
 				new Widget( $c->get( Configuration::class ) ),
 				new Dashboard( $c->get( Connection::class ), $c->get( HealthCheck::class ) ),
 				$c->get( Retention::class ),
+				new \Zion\EmailGuard\Privacy\PersonalData( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )
 			);
 			add_action( 'zeg_cleanup', array( $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), 'recover' ), 5 );

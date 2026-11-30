@@ -28,7 +28,7 @@ final class VerificationService {
 		private readonly EmailScreening $screening
 	) {}
 
-	/** @param-out array{generation: int, otp_length: int} $generation_info */
+	/** @param-out array{generation: int, otp_length: int, resend_at: int} $generation_info */
 	public function issue( string $email, string $purpose, string $ip, ?array $expected = null, ?array &$generation_info = null ): string {
 		$purpose    = Email::purpose( $purpose );
 		$session    = $this->sessions->current();
@@ -45,20 +45,28 @@ final class VerificationService {
 		$result     = $c->transaction(
 			function () use ( $c, $db, $flows, $challenges, $proofs, $email_hash, $email, $session, $purpose, &$otp, $expected, $length ): array {
 				$this->lock_session( $session );
-				$flow = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() ORDER BY created_at DESC LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
-				$p    = $this->configuration->security();
+				$flow   = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND ((cancelled=0 AND expires_at>UTC_TIMESTAMP()) OR lock_until>UTC_TIMESTAMP()) ORDER BY created_at DESC LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
+				$p      = $this->configuration->security();
+				$limits = $this->configuration->control();
 				if ( $expected && ( ! $flow || $flow['id'] !== $expected['id'] || (int) $flow['generation'] !== (int) $expected['generation'] ) ) {
 					throw new PublicFailure( 'zeg_flow_unavailable', __( 'Verification is unavailable or has expired. Request a new code.', 'zion-email-guard' ) );
 				}
-				if ( $flow && ( (int) $flow['resends'] >= $p['resends'] || (int) $flow['failed_attempts'] >= $p['failures'] ) ) {
-					throw new PublicFailure( 'zeg_flow_limited', __( 'This verification cannot send another code. Please wait and start again.', 'zion-email-guard' ), 429, 600 );
+				if ( $flow && ( ( $flow['lock_until'] && $flow['lock_until'] > gmdate( 'Y-m-d H:i:s' ) ) || (int) $flow['resends'] >= $p['resends'] || (int) $flow['failed_attempts'] >= $p['failures'] ) ) {
+					$until = $flow['lock_until'] ?? $flow['expires_at'];
+					throw new PublicFailure( 'zeg_flow_limited', __( 'This verification cannot send another code. Please wait and start again.', 'zion-email-guard' ), 429, max( 1, (int) strtotime( $until . ' UTC' ) - time() ) );
 				}
 				$id         = $flow ? $flow['id'] : $this->crypto->token();
 				$otp        = $this->crypto->otp( $length );
 				$generation = $flow ? (int) $flow['generation'] + 1 : 1;
-				$c->execute( $db->prepare( "INSERT INTO `$flows` (id,session_hash,email_hash,purpose,generation,created_at,expires_at) VALUES (%s,%s,%s,%s,%d,UTC_TIMESTAMP(),DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE)) ON DUPLICATE KEY UPDATE generation=VALUES(generation),resends=resends+1,expires_at=VALUES(expires_at)", $id, $session, $email_hash, $purpose, $generation ) );
+				$origin     = $flow ? (int) strtotime( $flow['created_at'] . ' UTC' ) : time();
+				$expiry     = min( $origin + $limits['flow_lifetime'], time() + $limits['otp_expiry'] );
+				if ( $expiry <= time() + 15 ) {
+					throw new PublicFailure( 'zeg_flow_unavailable', __( 'This verification has reached its maximum lifetime. Start again with a fresh code.', 'zion-email-guard' ) );
+				}
+				$deadline = gmdate( 'Y-m-d H:i:s', $expiry );
+				$c->execute( $db->prepare( "INSERT INTO `$flows` (id,session_hash,email_hash,purpose,generation,created_at,expires_at,challenge_expires_at) VALUES (%s,%s,%s,%s,%d,UTC_TIMESTAMP(),%s,%s) ON DUPLICATE KEY UPDATE generation=VALUES(generation),resends=resends+1,expires_at=VALUES(expires_at),challenge_expires_at=VALUES(challenge_expires_at),verified_at=NULL", $id, $session, $email_hash, $purpose, $generation, $deadline, $deadline ) );
 				$c->execute( $db->prepare( "DELETE FROM `$proofs` WHERE flow_id=%s", $id ) );
-				$c->execute( $db->prepare( "INSERT INTO `$challenges` (flow_id,generation,otp_hash,expires_at,consumed) VALUES (%s,%d,%s,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 10 MINUTE),2)", $id, $generation, $this->crypto->digest( 'otp:' . $id . ':' . $generation, $otp ) ) );
+				$c->execute( $db->prepare( "INSERT INTO `$challenges` (flow_id,generation,otp_hash,expires_at,consumed) VALUES (%s,%d,%s,%s,2)", $id, $generation, $this->crypto->digest( 'otp:' . $id . ':' . $generation, $otp ), $deadline ) );
 				$delivery = $this->mailer->reserve( $id, $generation, $purpose, $email );
 				$context  = $this->mailer->context( $delivery );
 				$this->audit->record( 'verification_requested', $session, $context );
@@ -67,11 +75,11 @@ final class VerificationService {
 					$this->audit->record( 'otp_resend', $session, $context );
 					$this->audit->record( 'otp_invalidated', $session, array_replace( $context, array( 'generation' => $generation - 1 ) ) );
 				}
-				return array( $id, $generation, (int) $delivery['id'], $context );
+				return array( $id, $generation, (int) $delivery['id'], $context, time() + $p['cooldown'] );
 			}
 		);
-		list( $id, $generation, $delivery_id, $context ) = $result;
-		if ( ! is_int( $generation ) ) {
+		list( $id, $generation, $delivery_id, $context, $resend_at ) = $result;
+		if ( ! is_int( $generation ) || ! is_int( $resend_at ) ) {
 			throw new RuntimeException( 'Challenge generation unavailable.' );
 		}
 		$sent = false;
@@ -98,6 +106,7 @@ final class VerificationService {
 		$generation_info = array(
 			'generation' => $generation,
 			'otp_length' => $length,
+			'resend_at'  => $resend_at,
 		);
 		return $id;
 	}
@@ -119,7 +128,7 @@ final class VerificationService {
 				$flow    = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE id=%s AND session_hash=%s AND cancelled=0 AND expires_at>UTC_TIMESTAMP() FOR UPDATE", $id, $session ) );
 				$context = $flow ? $this->audit_context( $flow ) : array( 'flow_id' => $id );
 				$this->audit->record( 'otp_entered', $session, $context );
-				if ( ! $flow || ( null !== $generation && (int) $flow['generation'] !== $generation ) || (int) $flow['failed_attempts'] >= $this->configuration->security()['failures'] ) {
+				if ( ! $flow || ( null !== $generation && (int) $flow['generation'] !== $generation ) || ( $flow['lock_until'] && $flow['lock_until'] > gmdate( 'Y-m-d H:i:s' ) ) || (int) $flow['failed_attempts'] >= $this->configuration->security()['failures'] ) {
 					$known = $c->row( $db->prepare( "SELECT session_hash,expires_at FROM `$flows` WHERE id=%s", $id ) );
 					$event = $known && ! hash_equals( $known['session_hash'], $session ) ? 'session_mismatch' : ( $known && $known['expires_at'] <= gmdate( 'Y-m-d H:i:s' ) ? 'otp_expired' : 'replay_attempt' );
 					$this->audit->record( $event, $session, $context );
@@ -133,10 +142,14 @@ final class VerificationService {
 				$match = $this->crypto->matches( $challenge['otp_hash'], 'otp:' . $id . ':' . $flow['generation'], $otp );
 				$c->execute( $db->prepare( "UPDATE `$challenges` SET attempts=attempts+1,consumed=%d WHERE flow_id=%s AND generation=%d", $match ? 1 : 0, $id, $flow['generation'] ) );
 				if ( $match ) {
-					$c->execute( $db->prepare( "UPDATE `$flows` SET expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE) WHERE id=%s", $id ) );
-					$c->execute( $db->prepare( "INSERT INTO `$proofs` (flow_id,session_hash,email_hash,purpose,expires_at) VALUES (%s,%s,%s,%s,DATE_ADD(UTC_TIMESTAMP(),INTERVAL 15 MINUTE))", $id, $session, $flow['email_hash'], $flow['purpose'] ) );
+					$lifetime = $this->configuration->control()['proof_lifetime'];
+					$c->execute( $db->prepare( "UPDATE `$flows` SET verified_at=UTC_TIMESTAMP(),associated_user=%d,expires_at=DATE_ADD(UTC_TIMESTAMP(),INTERVAL %d SECOND) WHERE id=%s", get_current_user_id(), $lifetime, $id ) );
+					$c->execute( $db->prepare( "INSERT INTO `$proofs` (flow_id,session_hash,email_hash,purpose,expires_at) VALUES (%s,%s,%s,%s,DATE_ADD(UTC_TIMESTAMP(),INTERVAL %d SECOND))", $id, $session, $flow['email_hash'], $flow['purpose'], $lifetime ) );
 				} else {
 					$c->execute( $db->prepare( "UPDATE `$flows` SET failed_attempts=LEAST(failed_attempts+1,255) WHERE id=%s", $id ) );
+					if ( (int) $flow['failed_attempts'] + 1 >= $this->configuration->security()['failures'] ) {
+						$c->execute( $db->prepare( "UPDATE `$flows` SET lock_until=GREATEST(expires_at,DATE_ADD(UTC_TIMESTAMP(),INTERVAL %d SECOND)) WHERE id=%s", $this->configuration->control()['lockout'], $id ) );
+					}
 				}
 				$this->audit->record( $match ? 'verification_passed' : 'verification_failed', $session, $context );
 				return $match;
@@ -322,15 +335,23 @@ final class VerificationService {
 		);
 	}
 
-	public function record_provisioning(): void {
+	public function record_provisioning( string $purpose ): void {
 		$this->audit->record(
 			'administrative_bypass',
 			$this->crypto->digest( 'provisioning', (string) get_current_user_id() ),
 			array(
-				'purpose' => 'registration',
+				'purpose' => $purpose,
 				'reason'  => 'manual',
 			)
 		);
+	}
+
+	public function associate( string $email, string $purpose, int $user_id, int $order_id, string $submission ): void {
+		$c       = $this->connection;
+		$f       = $c->table( 'flows' );
+		$p       = $c->table( 'proofs' );
+		$claimed = '' === $submission ? '' : $this->crypto->digest( 'checkout-submit', $submission );
+		$c->execute( $c->db->prepare( "UPDATE `$f` f JOIN `$p` p ON p.flow_id=f.id SET f.associated_user=IF(%d>0,%d,f.associated_user),f.associated_order=IF(%d>0,%d,f.associated_order) WHERE p.session_hash=%s AND p.email_hash=%s AND p.purpose=%s AND p.submission_hash=%s AND p.expires_at>UTC_TIMESTAMP() AND (p.consumed=1 OR p.submission_hash<>'')", $user_id, $user_id, $order_id, $order_id, $this->sessions->current(), $this->crypto->digest( 'email', Email::normalize( $email ) ), $purpose, $claimed ) );
 	}
 
 	public function rejected( string $purpose, string $reason ): void {

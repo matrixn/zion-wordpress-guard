@@ -163,10 +163,17 @@ final class Controller implements Integration {
 				if ( 'GET' === $request->get_method() ) {
 					$this->audit->record( $verified ? 'proof_authorized' : 'proof_denied', $session );
 				}
-				return $this->success( 'zeg_status', array( 'verified' => $verified ) );
+				$data = array( 'verified' => $verified );
+				if ( 'POST' === $request->get_method() && 'checkout' === $params['purpose'] && ! $verified && $this->identity && $this->identity->exempt( get_current_user_id(), $params['email'] ) ) {
+					$data['exempt'] = true;
+				}
+				return $this->success( 'zeg_status', $data );
 			}
 			$flow = isset( $params['flow'] ) ? $this->flows->resolve( $params['flow'] ) : null;
 			if ( 'verification' === $action ) {
+				if ( false === $this->configuration->control()['public_cancel'] ) {
+					throw new PublicFailure( 'zeg_cancellation_disabled', __( 'Verification cancellation is disabled by site policy.', 'zion-email-guard' ) );
+				}
 				$this->verification->cancel( $flow['id'], (int) $flow['generation'] );
 				return $this->success( 'zeg_cancelled', array( 'verified' => false ) );
 			}
@@ -175,10 +182,13 @@ final class Controller implements Integration {
 				return $this->success( 'zeg_abandoned', array( 'verified' => false ) );
 			}
 			$purpose = $flow ? $flow['purpose'] : Email::purpose( $params['purpose'] );
+			if ( ! $this->configuration->protected( $purpose ) ) {
+				throw new PublicFailure( 'zeg_context_inactive', __( 'Verification is not enabled for this action.', 'zion-email-guard' ) );
+			}
 			$this->turnstile->enforce( $purpose, $session, $ip, $params['turnstile_token'] ?? '' );
 			if ( 'verify' === $action ) {
-				if ( (int) $flow['failed_attempts'] >= $this->configuration->security()['failures'] ) {
-					throw new PublicFailure( 'zeg_attempt_limit', __( 'Too many invalid codes. Wait before starting a new verification.', 'zion-email-guard' ), 429, max( 1, (int) strtotime( $flow['expires_at'] . ' UTC' ) - time() ) );
+				if ( ( $flow['lock_until'] && $flow['lock_until'] > gmdate( 'Y-m-d H:i:s' ) ) || (int) $flow['failed_attempts'] >= $this->configuration->security()['failures'] ) {
+					throw new PublicFailure( 'zeg_attempt_limit', __( 'Too many invalid codes. Wait before starting a new verification.', 'zion-email-guard' ), 429, max( 1, (int) strtotime( ( $flow['lock_until'] ?? $flow['expires_at'] ) . ' UTC' ) - time() ) );
 				}
 				$this->limiter->enforce( 'verify-ip:' . $ip_key, $policy['verify_ip_window'], 600 );
 				if ( ! $this->verification->verify( $flow['id'], $params['otp'], (int) $flow['generation'] ) ) {
@@ -193,7 +203,7 @@ final class Controller implements Integration {
 					'zeg_verified',
 					array(
 						'verified'   => true,
-						'expires_in' => 900,
+						'expires_in' => $this->configuration->control()['proof_lifetime'],
 					)
 				);
 			}
@@ -213,7 +223,7 @@ final class Controller implements Integration {
 					'expires_in'         => max( 0, $expiry - time() ),
 					'server_time'        => time(),
 					'expires_at'         => $expiry,
-					'resend_at'          => $expiry - 600 + $policy['cooldown'],
+					'resend_at'          => $generation_info['resend_at'],
 					'remaining_resends'  => max( 0, $policy['resends'] - (int) $issued['resends'] ),
 					'remaining_attempts' => max( 0, $policy['failures'] - (int) $issued['failed_attempts'] ),
 					'otp_length'         => $generation_info['otp_length'],

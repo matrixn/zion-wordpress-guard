@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0 — 2026-11-30
+
+- Add Control Center with UTC metrics and comparisons, live verification monitor, timelines, email logs, security events and a guided setup checklist.
+- Add dedicated administrative capabilities, nonce-protected routes, audited metadata exports and recipient disclosure, challenge cancellation, proof revocation and temporary account exemptions.
+- Add nine settings tabs, server-enforced OTP and proof durations, interactive appearance and mail previews, and configuration import/export and reset.
+- Add schema 6 tracking and retention, WordPress personal-data hooks and guarded opt-in uninstall erasure.
+
 ## 0.6.0 — 2026-11-30
 
 - Use one accessible verification interface on native registration, classic checkout and Checkout Blocks.

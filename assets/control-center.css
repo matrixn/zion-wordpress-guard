@@ -1,0 +1,76 @@
+.zeg-control {
+  --zc-navy:#122238; --zc-ink:#172a42; --zc-muted:#52657b; --zc-line:#d8e2eb;
+  --zc-green:#006847; --zc-soft:#e4f6ed; --zc-surface:#fff;
+  color:var(--zc-ink); max-width:1700px; margin-inline-end:20px;
+}
+.zeg-control *, .zeg-control *::before, .zeg-control *::after { box-sizing:border-box; }
+.zeg-control [hidden] { display:none !important; }
+.zeg-control :focus-visible { outline:2px solid #167b62; outline-offset:3px; }
+.zeg-control h2 { font-size:1.35rem; line-height:1.4; margin:0 0 .65rem; }
+.zeg-control-header {
+  min-height:128px; display:flex; align-items:center; justify-content:space-between; gap:1rem;
+  background:linear-gradient(115deg,#102039,#183953); color:#f3f8ff; border:1px solid #203f57;
+  padding:clamp(1.15rem,4vw,2.1rem); border-radius:17px 17px 0 0;
+}
+.zeg-control-header p { color:#a9e3ce; margin:0 0 .35rem; font-weight:650; }
+.zeg-control-header h1 { color:inherit; font-size:clamp(1.8rem,4vw,2.65rem); line-height:1.12; padding:0; font-weight:650; letter-spacing:-.03em; }
+.zeg-version { white-space:nowrap; padding:.25rem .65rem; border:1px solid #629a8f; border-radius:99px; }
+.zeg-control-nav, .zeg-tabs { display:flex; gap:.3rem; flex-wrap:wrap; border:1px solid var(--zc-line); background:var(--zc-surface); padding:.45rem; }
+.zeg-control-nav { border-top:0; border-radius:0 0 14px 14px; margin-bottom:1.2rem; }
+.zeg-control-nav a, .zeg-control .zeg-tabs .button { padding:.55rem .8rem; color:var(--zc-ink); border:0; border-radius:8px; line-height:1.4; text-decoration:none; min-block-size:39px; }
+.zeg-control-nav [aria-current], .zeg-control .zeg-tabs [aria-pressed=true] { background:var(--zc-soft); color:var(--zc-green); font-weight:650; }
+.zeg-tabs { border-radius:12px; margin-block:.85rem 1rem; }
+.zeg-control [role=status]:empty { display:none; }
+#zeg-control-feedback { padding:.55rem .75rem; background:var(--zc-soft); color:#174f3e; border-radius:8px; margin-block:1rem; }
+#zeg-control-feedback.is-error { background:#fdeceb; color:#8a2722; }
+.zeg-toolbar { display:flex; flex-wrap:wrap; gap:.6rem; align-items:end; margin-block:.7rem; }
+.zeg-field { display:flex; flex-direction:column; align-items:start; gap:.25rem; font-weight:600; }
+.zeg-field :is(input,textarea,select):not([type=checkbox]) { min-block-size:36px; border-color:#8194a7; max-inline-size:100%; }
+.zeg-control .button { min-block-size:36px; white-space:normal; padding-inline:.75rem; }
+.zeg-control .button-primary { background:var(--zc-green); border-color:var(--zc-green); color:#fff; }
+.zeg-help { color:var(--zc-muted); margin-block:.5rem; }
+.zeg-help summary { cursor:pointer; display:list-item; color:var(--zc-green); }
+.zeg-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr)); gap:.65rem; }
+.zeg-card { background:var(--zc-surface); border:1px solid var(--zc-line); border-radius:13px; padding:1rem; margin-block:.7rem; min-inline-size:0; box-shadow:0 2px 6px #1020390a; }
+.zeg-metric { margin:0; }
+.zeg-metric h3 { margin:0; font-size:.84rem; color:var(--zc-muted); }
+.zeg-metric strong { display:block; font-size:1.65rem; margin-block:.5rem .3rem; color:var(--zc-navy); font-variant-numeric:tabular-nums; }
+.zeg-metric small { color:var(--zc-muted); }
+.zeg-split { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(330px,100%),1fr)); gap:.8rem; }
+.zeg-card svg { inline-size:100%; block-size:min(260px,43vw); background:repeating-linear-gradient(#f4f7f9,#f4f7f9 calc(25% - 1px),#dce6ef 25%); border-radius:8px; }
+.zeg-series { stroke:currentColor; stroke-width:2.5; fill:none; }
+.zeg-series-0 { color:#255c9e; }
+.zeg-series-1 { color:#046a54; stroke-dasharray:6 3; }
+.zeg-series-2 { color:#6647a5; stroke-dasharray:2 3; }
+.zeg-series-3 { color:#a83c25; stroke-dasharray:8 3 2 3; }
+.zeg-legend { display:flex; flex-wrap:wrap; gap:.85rem; margin-block:.65rem; font-weight:600; }
+.zeg-grid-wrap { inline-size:100%; overflow:auto; background:#fff; border:1px solid var(--zc-line); border-radius:10px; }
+.zeg-grid { width:100%; border-collapse:collapse; text-align:start; font-variant-numeric:tabular-nums; }
+.zeg-grid :is(th,td) { text-align:start; font-size:.84rem; padding:.65rem .7rem; border-block-end:1px solid #e2eaf1; max-inline-size:260px; overflow-wrap:anywhere; }
+.zeg-grid th { background:#edf3f7; color:#334b65; white-space:nowrap; }
+.zeg-grid td:first-child .button { font:inherit; word-break:break-all; }
+.zeg-grid tbody tr:nth-child(even) { background:#f8fafc; }
+.zeg-grid tbody tr:last-child td { border:0; }
+.zeg-pill { display:inline-block; padding:.14rem .42rem; border-radius:20px; background:#e9eff7; color:#28415c; font-weight:650; text-transform:capitalize; }
+.zeg-pill:is(.is-verified,.is-accepted,.is-delivered) { background:#e2f5ea; color:#16513b; }
+.zeg-pill:is(.is-warning,.is-expiring,.is-deferred,.is-uncertain) { background:#fff2d6; color:#663c08; }
+.zeg-pill:is(.is-failed,.is-critical,.is-high,.is-blocked,.is-bounced,.is-revoked,.is-locked) { background:#fde6e4; color:#832b22; }
+.zeg-detail { border:1px solid var(--zc-line); border-radius:14px; padding:1.1rem; max-block-size:87vh; inline-size:min(920px,94vw); overflow:auto; box-shadow:0 18px 70px #14273955; color:var(--zc-ink); }
+.zeg-detail::backdrop { background:#0b1729a6; }
+.zeg-settings-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:1rem; background:#fff; border:1px solid var(--zc-line); border-radius:13px; padding:1rem; }
+.zeg-settings-fields .button { justify-self:start; align-self:end; }
+.zeg-settings-fields textarea { inline-size:100%; }
+.zeg-mail-preview { display:block; inline-size:min(690px,100%); block-size:650px; border:1px solid var(--zc-line); margin-block-start:.7rem; }
+.zeg-mail-preview.mobile { inline-size:min(380px,100%); }
+.zeg-preview { display:grid; place-items:center; padding:1rem; min-block-size:270px; border-radius:10px; }
+.zeg-preview[data-mode=inline] { background:#eef4f7 !important; }
+.zeg-preview[data-mode=page] .zeg-sample { inline-size:100%; }
+.zeg-sample { inline-size:min(360px,100%); padding:1rem; border:2px solid var(--zc-green); background:#fff; }
+.zeg-sample[data-theme=dark] { background:#142739; color:#edf4fc; }
+.zeg-sample[data-theme=dark] h2 { color:inherit; }
+.zeg-sample code { display:block; overflow-wrap:anywhere; margin-block:.6rem; }
+@media(max-width:600px) {
+  .zeg-control { margin-inline-end:10px; }
+  .zeg-control-nav a { flex:1 1 43%; }
+  .zeg-grid :is(th,td) { padding:.5rem; }
+}

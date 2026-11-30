@@ -72,7 +72,7 @@ final class Dashboard implements Integration {
 	}
 
 	public function interface_settings(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! Capabilities::permits( Capabilities::SETTINGS ) ) {
 			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
 		}
 		$config = ( new \Zion\EmailGuard\Settings\Configuration() )->frontend();
@@ -105,7 +105,7 @@ final class Dashboard implements Integration {
 	}
 
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! Capabilities::permits( Capabilities::LOGS ) ) {
 			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
 		}
 		$c      = $this->connection;

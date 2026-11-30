@@ -20,7 +20,9 @@ final class BlocksGate implements Integration {
 	}
 
 	public function classic_recovery(): void {
-		echo $this->recovery(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Recovery text escaped by renderer.
+		if ( $this->configuration->protected( 'checkout' ) ) {
+			echo $this->recovery(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Recovery text escaped by renderer.
+		}
 	}
 
 	private function recovery(): string {
@@ -28,7 +30,7 @@ final class BlocksGate implements Integration {
 	}
 
 	public function classic_assets(): void {
-		if ( is_checkout() && ! is_order_received_page() && ! is_wc_endpoint_url( 'order-pay' ) && ! has_block( 'woocommerce/checkout', get_post() ) ) {
+		if ( $this->configuration->protected( 'checkout' ) && is_checkout() && ! is_order_received_page() && ! is_wc_endpoint_url( 'order-pay' ) && ! has_block( 'woocommerce/checkout', get_post() ) ) {
 			$this->assets( false, true );
 		}
 	}
@@ -46,10 +48,15 @@ final class BlocksGate implements Integration {
 	}
 
 	public function register_blocks( object $registry ): void {
-		$registry->register( new BlocksIntegration( $this ) );
+		if ( $this->configuration->protected( 'checkout' ) ) {
+			$registry->register( new BlocksIntegration( $this ) );
+		}
 	}
 
 	public function before_render( ?string $content, array $block ): ?string {
+		if ( ! $this->configuration->protected( 'checkout' ) ) {
+			return $content;
+		}
 		if ( ! is_admin() && in_array( $block['blockName'] ?? '', array( 'woocommerce/checkout-express-payment-block', 'woocommerce/cart-express-payment-block' ), true ) ) {
 			return '';
 		}
@@ -71,7 +78,7 @@ final class BlocksGate implements Integration {
 		$email = function_exists( 'WC' ) && WC()->customer ? WC()->customer->get_billing_email() : '';
 		$email = Checkout::normalize( $email );
 		$cart  = Checkout::cart_context();
-		return '' !== $email && '' !== $cart && ( ( $this->identity && $this->identity->trusts( get_current_user_id(), $email ) ) || $this->guard->allows( $email, 'checkout', false, $cart ) ) ? $email : '';
+		return '' !== $email && '' !== $cart && ( ( $this->identity && ( $this->identity->trusts( get_current_user_id(), $email ) || $this->identity->exempt( get_current_user_id(), $email ) ) ) || $this->guard->allows( $email, 'checkout', false, $cart ) ) ? $email : '';
 	}
 
 	public function assets( bool $native, bool $classic = false ): void {
@@ -97,7 +104,7 @@ final class BlocksGate implements Integration {
 			'initialEmail'     => function_exists( 'WC' ) && WC()->customer ? WC()->customer->get_billing_email() : '',
 			'native'           => $native,
 			'locale'           => determine_locale(),
-			'ui'               => $this->configuration->frontend(),
+			'ui'               => $this->configuration->presentation(),
 		);
 	}
 }

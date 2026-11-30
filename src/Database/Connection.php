@@ -12,7 +12,7 @@ final class Connection {
 	public function __construct( public readonly wpdb $db ) {}
 
 	public function table( string $name ): string {
-		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts' ), true ) ) {
+		if ( ! in_array( $name, array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts', 'exemptions' ), true ) ) {
 			throw new RuntimeException( 'Unknown table.' );
 		}
 		return $this->db->prefix . 'zeg_' . $name;

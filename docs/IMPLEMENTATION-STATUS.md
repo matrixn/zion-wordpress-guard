@@ -1,6 +1,16 @@
-# Implementation status — 0.6.0
+# Implementation status — 0.7.0
 
-## Shared verification interface
+## Control Center
+
+Version 0.7.0 delivers the administration application, schema 6, OTP lifecycle settings, scoped exemptions and WordPress privacy operations. The Control Center guide documents how figures are counted, the scope of delegation and the distinction between transport acceptance and provider confirmation. [Control Center guide](CONTROL-CENTER.md)
+
+The local database suites passed on WordPress 7.1.5, WooCommerce 11.3.1 and MariaDB 11.4.13 with PHP 8.2.36 and 8.5.13 using HPOS, and PHP 8.4.28 using legacy order storage. Each full run passed 382 assertions, including the initial 30 Control Center checks. The expanded Control Center suite then passed 41 assertions on each PHP version, including nonempty v5-to-v6 backfill, masking, privacy erasure, proof revocation, strict capabilities and lockout persistence after cancellation. A separate disposable fixture confirmed default uninstall retention and explicit plugin-only erasure.
+
+All 15 localhost HTTPS Chromium tests passed, including Control Center navigation, the preview and setup checklist, customer access denial and the registration and checkout regression suites. A separate check confirmed the Overview renders at desktop and 390 px widths without page-level horizontal overflow. Mail and payments in these tests are fixtures. Large-store query load, independent accessibility certification and third-party provider delivery are outside the executed coverage.
+
+Composer strict validation, PHP lint, PHPCS, PHPStan, PHPUnit (15 tests and 37 assertions), clean-cache npm installation and ESLint passed locally.
+
+## Earlier: shared verification interface
 
 Version 0.6.0 delivers the shared registration and checkout interface. It retains schema v5 and uses the existing verification engine. The added REST route revokes the previous address without sending a code. See [settings and behavior](FRONTEND.md).
 

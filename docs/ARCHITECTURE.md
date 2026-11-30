@@ -1,5 +1,7 @@
 # Architecture
 
+Schema 6 adds bounded verification history and an exemption table keyed by WordPress user and exact account address digest. `Admin/ControlData` projects allowlisted read models. `Admin/ControlApi` guards routes with delegated capabilities and the WordPress REST nonce. Operational changes in `Admin/ControlActions` participate in session locking and signed audit writes. [Control Center](CONTROL-CENTER.md)
+
 Schema v5 adds WooCommerce cart binding and one-time submission/account claims to the proofs table. Registration consumes its proof at the final WordPress insertion boundary. Verified customer identity is a versioned, authenticated user metadata record. The account and checkout policy, supported Store API contexts and classic fallback are defined in [INTEGRATIONS.md](INTEGRATIONS.md).
 
 Version 0.6.0 keeps schema v5 and shares a DOM verification component across registration, classic checkout and Checkout Blocks. The Blocks adapter uses the existing validation and checkout data stores. VerificationService remains authoritative for generation, deadlines, attempt quotas and email abandonment. [Frontend settings and behavior](FRONTEND.md)
@@ -18,7 +20,7 @@ Recipients are now encrypted where needed for delivery investigation; earlier st
 
 Core owns lifecycle, health and safe error responses. Database owns checked queries, transactions and migrations. Security owns domain-separated HMAC and the fail-closed guard. Verification owns email normalization, challenge state and proofs. Sessions, RateLimiting, Mail and Audit provide focused infrastructure. REST validates origin, CSRF and payload types. Frontend/Templates/Assets render the widget. Settings/Admin own capability-protected options and bounded audit display. Privacy owns retention/policy content. CLI exposes operational commands. Turnstile provides optional provider validation; Languages documents remaining translation work.
 
-## Data model (schema version 4)
+## Data model (schema version 6)
 
 All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The migration obtains a per-prefix advisory lock, verifies engines and records its version only after successful completion. DDL is resumable, not transactional. V2 adds diagnostics; v3 adds public selector storage and explicit flow-column ALTERs. Existing challenge history backfills cumulative failures/resends in 500-flow batches; a retry while the version is incomplete resumes this work. Future structural changes require explicit migration SQL, rather than editing CREATE IF NOT EXISTS for an existing table.
 
@@ -36,6 +38,7 @@ All tables use `$wpdb->prefix . 'zeg_'`, InnoDB and database UTC timestamps. The
 | recipients | Keyed email lookup, AES-GCM ciphertext and key ID, masked display and activity timestamp |
 | audit_head | Locked chain tail and retained prefix anchor |
 | audit_counts | Exact aggregated-event occurrences, indexed event reference and authenticated counter |
+| exemptions | Expiring authenticated checkout exemption, bound to the WordPress user and the granted account address |
 
 Binding indexes support proof/flow/correlation/recipient lookups. Expiry/created indexes support bounded hourly deletion (500 rows/table/run); heavy sites must schedule additional cleanup. No foreign keys: records expire independently; IDs do not authorize anything on their own. Administrative lists show 50 records, exports cap at 500. No plaintext email or mail body is persisted; recipient ciphertext is available only through audited administrative access. Mail retries require a fresh request/code generation.
 

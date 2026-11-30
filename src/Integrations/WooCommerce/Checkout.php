@@ -68,6 +68,9 @@ final class Checkout implements Integration {
 		if ( $this->identity && $this->identity->trusts( get_current_user_id(), $email ) ) {
 			return ! $claim || $this->guard->record_remembered_checkout( $email );
 		}
+		if ( $this->identity && $this->identity->exempt( get_current_user_id(), $email ) ) {
+			return ! $claim || $this->guard->provisioning_allowed( 'checkout' );
+		}
 		return $this->guard->allows( $email, 'checkout', false, $cart, false, $submission, $claim );
 	}
 
@@ -79,6 +82,9 @@ final class Checkout implements Integration {
 	}
 
 	public function registration( WP_Error $errors, string $username, string $email ): WP_Error {
+		if ( null === $this->checkout_email && ! $this->configuration->protected( 'registration' ) ) {
+			return $errors;
+		}
 		$email   = self::normalize( $email );
 		$allowed = null !== $this->checkout_email
 			? $email === $this->checkout_email && $this->guard->allows( $email, 'checkout', false, $this->cart, false, $this->submission )
@@ -91,7 +97,7 @@ final class Checkout implements Integration {
 
 	public function classic( array $data, WP_Error $errors ): void {
 		$this->context( null );
-		if ( $errors->has_errors() ) {
+		if ( ! $this->configuration->protected( 'checkout' ) || $errors->has_errors() ) {
 			return;
 		}
 		$email = self::normalize( $data['billing_email'] ?? '' );
@@ -131,6 +137,9 @@ final class Checkout implements Integration {
 	}
 
 	public function classic_order( \WC_Order $order ): void {
+		if ( ! $this->configuration->protected( 'checkout' ) && null === $this->checkout_email ) {
+			return;
+		}
 		if ( null === $this->checkout_email || self::normalize( $order->get_billing_email() ) !== $this->checkout_email || ! $this->accepts( $this->checkout_email, $this->cart, $this->submission ) ) {
 			throw new \RuntimeException( esc_html( ErrorHandler::error()->get_error_message() ) );
 		}
@@ -138,6 +147,9 @@ final class Checkout implements Integration {
 
 	public function classic_payment( int $order_id, array $data, \WC_Order $order ): void {
 		$this->classic_order( $order );
+		if ( null !== $this->checkout_email ) {
+			$this->guard->associate( $this->checkout_email, 'checkout', (int) $order->get_customer_id(), $order_id, $this->submission );
+		}
 	}
 
 	public function store_api( mixed $response, array $handler, WP_REST_Request $request ): mixed {
@@ -149,6 +161,9 @@ final class Checkout implements Integration {
 			$order = wc_get_order( (int) $match[1] );
 			// WooCommerce retains its order key/customer permission checks for existing orders.
 			return $order instanceof \WC_Order && ! $order->has_status( array( 'checkout-draft', 'draft', 'auto-draft' ) ) ? $response : ErrorHandler::error();
+		}
+		if ( ! $this->configuration->protected( 'checkout' ) ) {
+			return $response;
 		}
 		if ( ! $this->configuration->supports_blocks() ) {
 			return ErrorHandler::error();
@@ -211,6 +226,7 @@ final class Checkout implements Integration {
 	public function store_payment( \WC_Order $order ): void {
 		if ( $this->active_request ) {
 			$this->assert_store_email( $order->get_billing_email() );
+			$this->guard->associate( $order->get_billing_email(), 'checkout', (int) $order->get_customer_id(), (int) $order->get_id(), $this->submission );
 		}
 	}
 

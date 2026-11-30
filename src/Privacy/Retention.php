@@ -27,17 +27,30 @@ final class Retention implements Integration {
 
 	public function cleanup(): void {
 		try {
+			$this->run();
+		} catch ( Throwable $error ) {
+			ErrorHandler::report( $error );
+		}
+	}
+
+	public function run(): void {
 			$c = $this->connection;
-			foreach ( array( 'challenges', 'proofs', 'flows', 'limits', 'sessions', 'handles' ) as $name ) {
-				$table = $c->table( $name );
-				$c->execute( "DELETE FROM `$table` WHERE expires_at<UTC_TIMESTAMP() LIMIT 500" );
-			}
+		foreach ( array( 'proofs', 'limits', 'sessions', 'handles', 'exemptions' ) as $name ) {
+			$table = $c->table( $name );
+			$c->execute( "DELETE FROM `$table` WHERE expires_at<UTC_TIMESTAMP() LIMIT 500" );
+		}
+		foreach ( array( 'challenges', 'flows' ) as $name ) {
+			$table = $c->table( $name );
+			$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE expires_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
+		}
+		$challenges = $c->table( 'challenges' );
+		$c->execute( "UPDATE `$challenges` SET otp_hash='' WHERE otp_hash<>'' AND expires_at<=UTC_TIMESTAMP() LIMIT 500" );
 			$audit   = new \Zion\EmailGuard\Audit\Logger( $c );
 			$removed = $audit->cleanup( $this->configuration->retention_days() );
-			foreach ( array( 'deliveries' ) as $name ) {
-				$table = $c->table( $name );
-				$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
-			}
+		foreach ( array( 'deliveries' ) as $name ) {
+			$table = $c->table( $name );
+			$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE created_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
+		}
 			$table = $c->table( 'recipients' );
 			$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE updated_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
 			$audit->record(
@@ -50,8 +63,5 @@ final class Retention implements Integration {
 			);
 			$table = $c->table( 'journeys' );
 			$c->execute( $c->db->prepare( "DELETE FROM `$table` WHERE last_seen_at<DATE_SUB(UTC_TIMESTAMP(),INTERVAL %d DAY) LIMIT 500", $this->configuration->retention_days() ) );
-		} catch ( Throwable $error ) {
-			ErrorHandler::report( $error );
-		}
 	}
 }

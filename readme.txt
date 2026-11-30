@@ -2,7 +2,7 @@
 Contributors: matrixn
 Tags: email verification, security, registration, woocommerce, otp
 Requires PHP: 8.2
-Stable tag: 0.6.0
+Stable tag: 0.7.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -23,6 +23,9 @@ HTTPS and InnoDB are required. WooCommerce is optional. Native Checkout Blocks i
 3. Use [zion_email_guard] or [zion_email_guard purpose="checkout"] as needed.
 
 == Changelog ==
+
+= 0.7.0 =
+* Adds Control Center, schema 6 monitoring, delegated administrative capabilities, privacy tools and nine settings sections.
 
 = 0.6.0 =
 * Adds shared accessible verification UI, configurable presentation and OTP lengths, and confirmation before email dispatch.

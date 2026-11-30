@@ -23,7 +23,7 @@ final class HealthCheck {
 			'dns_config'       => ! $policy['dns_check'] || function_exists( 'dns_get_record' ),
 			'turnstile_config' => 'disabled' === $policy['turnstile_mode'] || ( '' !== $policy['turnstile_site_key'] && $this->secret_available() ),
 		);
-		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts' ) as $name ) {
+		foreach ( array( 'flows', 'challenges', 'proofs', 'deliveries', 'audit', 'limits', 'sessions', 'journeys', 'handles', 'recipients', 'audit_head', 'audit_counts', 'exemptions' ) as $name ) {
 			$checks[ 'table_' . $name ] = 'InnoDB' === $this->connection->db->get_var( $this->connection->db->prepare( 'SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s', $this->connection->table( $name ) ) );
 		}
 		return $checks;

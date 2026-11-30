@@ -108,7 +108,7 @@
 :where(.zeg-ui) .zeg-otp-modal {
   background: var(--zeg-surface);
   border: 1px solid var(--zeg-border);
-  border-radius: 20px;
+  border-radius: var(--zeg-radius, 20px);
   color: var(--zeg-text);
   inline-size: min(31rem, calc(100% - 1.5rem));
   margin: auto;
@@ -121,7 +121,10 @@
   box-shadow: var(--zeg-shadow);
 }
 :where(.zeg-ui) .zeg-otp-modal[open] { animation: zeg-arrive .18s ease-out; }
-:where(.zeg-ui) .zeg-otp-modal::backdrop { background: #071528b8; }
+:where(.zeg-ui) .zeg-otp-modal::backdrop { background: rgb(7 21 40 / var(--zeg-overlay, .72)); }
+:where(.zeg-ui)[data-animation="none"] .zeg-otp-modal[open], :where(.zeg-ui)[data-animation="none"] .zeg-shield { animation: none; }
+:where(.zeg-ui[data-animation="subtle"]) .zeg-otp-modal[open], :where(.zeg-ui[data-animation="subtle"]) .zeg-shield { animation-duration: .12s; }
+:where(.zeg-ui) .zeg-brand-logo { display:block; max-inline-size:100px; max-block-size:45px; object-fit:contain; margin-block-end:.8rem; }
 :where(.zeg-ui) section.zeg-otp-modal { position: relative; inline-size: 100%; margin-block: .5rem; max-block-size: none; }
 :where(.zeg-ui[data-mode="page"]) dialog.zeg-otp-modal {
   border: 0;
@@ -174,7 +177,7 @@
 :where(.zeg-ui) .zeg-otp-destination { font-weight: 650; overflow-wrap: anywhere; }
 :where(.zeg-ui) .zeg-dialog-status:not(:empty) { margin-block: .8rem; font-size: .925rem; }
 :where(.zeg-ui) .zeg-error { color: var(--zeg-danger); }
-:where(.zeg-ui) .zeg-primary { background: var(--zeg-accent); color: var(--zeg-on-accent); }
+:where(.zeg-ui) .zeg-primary { background: var(--zeg-button, var(--zeg-accent)); color: var(--zeg-on-button, var(--zeg-on-accent)); }
 :where(.zeg-ui) .zeg-send-code, :where(.zeg-ui) .zeg-continue { inline-size: 100%; margin-block-start: 1rem; }
 :where(.zeg-ui) .zeg-secondary { background: var(--zeg-subtle); }
 :where(.zeg-ui) .zeg-otp-controls label { display: block; font-weight: 650; margin-block: .85rem .35rem; }

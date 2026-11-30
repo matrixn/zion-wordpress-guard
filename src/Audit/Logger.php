@@ -12,7 +12,7 @@ use Zion\EmailGuard\Settings\Configuration;
 
 final class Logger {
 	public const EVENTS      = array( 'challenge_issued', 'verification_failed', 'verification_passed', 'proof_authorized', 'proof_denied', 'rate_limited', 'mail_failed', 'session_ready', 'session_created', 'session_replaced', 'request_denied', 'origin_denied', 'csrf_denied', 'payload_denied', 'handle_denied', 'email_accepted', 'email_rejected', 'dns_unavailable', 'turnstile_required', 'turnstile_accepted', 'turnstile_rejected', 'turnstile_unavailable', 'flow_cancelled', 'email_changed', 'policy_updated', 'verification_requested', 'otp_generated', 'mail_attempted', 'mail_accepted', 'mail_uncertain', 'mail_delivered', 'mail_bounced', 'mail_deferred', 'otp_entered', 'otp_expired', 'otp_resend', 'otp_invalidated', 'proof_reserved', 'proof_consumed', 'email_change_requested', 'email_change_denied', 'session_mismatch', 'replay_attempt', 'suspicious_request', 'registration_allowed', 'registration_blocked', 'checkout_allowed', 'checkout_blocked', 'administrative_bypass', 'configuration_changed', 'logs_exported', 'recipient_accessed', 'retention_cleanup', 'key_rotation', 'template_preview', 'test_email_requested' );
-	private const AGGREGATED = array( 'proof_reserved', 'proof_denied', 'proof_authorized', 'rate_limited', 'request_denied', 'origin_denied', 'csrf_denied', 'payload_denied', 'handle_denied', 'session_mismatch', 'replay_attempt', 'suspicious_request', 'registration_blocked', 'checkout_blocked', 'checkout_allowed', 'otp_expired', 'session_ready' );
+	private const AGGREGATED = array( 'proof_reserved', 'proof_denied', 'proof_authorized', 'rate_limited', 'request_denied', 'origin_denied', 'csrf_denied', 'payload_denied', 'handle_denied', 'session_mismatch', 'replay_attempt', 'suspicious_request', 'registration_blocked', 'checkout_blocked', 'checkout_allowed', 'otp_expired', 'session_ready', 'admin_access_denied' );
 	public function __construct( private readonly Connection $connection ) {}
 
 	private function crypto(): Crypto {
@@ -20,7 +20,7 @@ final class Logger {
 	}
 
 	public function record( string $event, string $subject_hash, array $context = array() ): void {
-		if ( ! in_array( $event, self::EVENTS, true ) || ! preg_match( '/^[a-f0-9]{64}$/D', $subject_hash ) ) {
+		if ( ! in_array( $event, self::events(), true ) || ! preg_match( '/^[a-f0-9]{64}$/D', $subject_hash ) ) {
 			throw new InvalidArgumentException( 'Invalid audit event.' );
 		}
 		if ( array_diff( array_keys( $context ), array( 'reason', 'correlation_id', 'flow_id', 'generation', 'purpose', 'recipient_hash', 'metadata' ) ) ) {
@@ -47,7 +47,7 @@ final class Logger {
 			throw new InvalidArgumentException( 'Invalid audit purpose.' );
 		}
 		$metadata = $context['metadata'] ?? array();
-		if ( ! is_array( $metadata ) || array_diff( array_keys( $metadata ), array( 'count', 'delivery_id', 'from_id', 'to_id' ) ) ) {
+		if ( ! is_array( $metadata ) || array_diff( array_keys( $metadata ), array( 'count', 'delivery_id', 'from_id', 'to_id', 'target_user' ) ) ) {
 			throw new InvalidArgumentException( 'Unsupported audit metadata.' );
 		}
 		foreach ( $metadata as $value ) {
@@ -65,7 +65,12 @@ final class Logger {
 			'event'          => $event,
 			'subject_hash'   => $subject_hash,
 			'created_at'     => gmdate( 'Y-m-d H:i:s' ),
-			'severity'       => preg_match( '/failed|denied|blocked|uncertain|mismatch|replay|suspicious|limited|unavailable|bounced/', $event ) ? 'warning' : 'info',
+			'severity'       => match ( $event ) {
+				'integrity_failed' => 'critical',
+				'exemption_granted', 'administrative_bypass', 'replay_attempt', 'session_mismatch' => 'high',
+				'configuration_changed', 'logs_exported', 'recipient_accessed', 'locks_cleared', 'flow_cancelled', 'proof_revoked', 'exemption_removed' => 'notice',
+				default => preg_match( '/failed|denied|blocked|uncertain|suspicious|limited|unavailable|bounced/', $event ) ? 'warning' : 'info',
+			},
 			'reason'         => $reason,
 			'correlation_id' => $context['correlation_id'] ?? '',
 			'flow_id'        => $context['flow_id'] ?? '',
@@ -77,7 +82,7 @@ final class Logger {
 			'request_hash'   => $this->crypto()->digest( 'audit-ip', $ip ),
 			'metadata'       => (string) wp_json_encode( $metadata ),
 		);
-		$c   = $this->connection;
+		$c = $this->connection;
 		$c->transaction(
 			function () use ( $c, $row, $event, $reason ): void {
 				$heads = $c->table( 'audit_head' );
@@ -117,6 +122,10 @@ final class Logger {
 				}
 			}
 		);
+	}
+
+	public static function events(): array {
+		return array_merge( self::EVENTS, array( 'proof_revoked', 'locks_cleared', 'exemption_granted', 'exemption_removed', 'integrity_failed', 'admin_access_denied' ) );
 	}
 
 	private function counter_mac( array $row ): string {

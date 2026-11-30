@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-$paths = [__DIR__ . '/../zion-email-guard.php'];
+$paths = [__DIR__ . '/../zion-email-guard.php', __DIR__ . '/../uninstall.php'];
 foreach (['src', 'tests', 'templates', 'tools'] as $directory) {
     $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../' . $directory));
     foreach ($files as $file) {

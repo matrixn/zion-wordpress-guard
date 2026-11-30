@@ -1,5 +1,11 @@
 # Roadmap
 
+## 0.7.0 Control Center
+
+- [x] Operational metrics, filtered verification and audit timelines, mail metadata and delegated administration.
+- [x] Settings, onboarding, previews, privacy tooling and audited challenge, proof and exemption controls.
+- [ ] High-volume query benchmarks and qualification on additional database engines and platform releases.
+
 ## 0.6.0 verification interface
 
 - [x] Shared themed modal, inline and full-viewport modes with a configurable activation policy and explicit OTP dispatch.

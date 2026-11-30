@@ -39,6 +39,11 @@
     const listen = (node, type, handler, capture = false) => node.addEventListener(type, handler, { signal: lifetime.signal, capture });
     const makeButton = (className, text) => element('button', { type: 'button', class: className }, text);
     const root = element('div', { class: 'zeg-ui', 'data-theme': settings.theme, 'data-mode': settings.mode });
+    const prompt = settings.public_prompt || required;
+    const confirmation = settings.public_success || success;
+    root.style.setProperty('--zeg-radius', Math.min(32, Math.max(6, Number(settings.border_radius) || 20)) + 'px');
+    root.style.setProperty('--zeg-overlay', Math.min(.9, Math.max(.35, Number(settings.overlay_opacity) / 100 || .72)));
+    root.dataset.animation = settings.animation || 'normal';
     const trigger = makeButton('zeg-confirm-email', t('Confirm email address'));
     const feedback = element('p', { id: id + '-feedback', class: 'zeg-email-feedback', role: 'status' });
     const modal = settings.mode !== 'inline' && typeof document.createElement('dialog').showModal === 'function';
@@ -71,6 +76,9 @@
     actions.append(verify, resend);
     otp.append(element('label', { for: input.id }, t('Verification code')), otpFrame, hint, timer, actions);
     panel.append(closeButton, badge, heading, note, address, status, send, otp, proceed);
+    if (settings.logo && new URL(settings.logo, window.location.href).origin === window.location.origin) {
+      panel.prepend(element('img', { class: 'zeg-brand-logo', src: settings.logo, alt: '' }));
+    }
     root.append(trigger, feedback, panel);
     host.append(root);
     trigger.setAttribute('aria-controls', id + '-panel');
@@ -107,11 +115,30 @@
       status.textContent = value;
       status.classList.toggle('zeg-error', error);
     };
-    const setVerified = (value) => {
+    function customizeColors() {
+      const luminance = (parts) => parts.map((value) => value / 255).map((value) => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4).reduce((sum, value, index) => sum + value * [.2126, .7152, .0722][index], 0);
+      const rating = (left, right) => (Math.max(left, right) + .05) / (Math.min(left, right) + .05);
+      const colors = getComputedStyle(root);
+      const surface = luminance((colors.getPropertyValue('--zeg-surface').trim().match(/[0-9a-f]{2}/gi) || ['ff', 'ff', 'ff']).map((part) => parseInt(part, 16)));
+      const raw = (key) => /^#[0-9a-f]{6}$/i.test(settings[key] || '') ? luminance(settings[key].slice(1).match(/../g).map((part) => parseInt(part, 16))) : null;
+      for (const [key, property] of [['primary_color', '--zeg-text'], ['accent_color', '--zeg-accent']]) {
+        const value = raw(key);
+        if (value !== null && rating(surface, value) >= 4.5) root.style.setProperty(property, settings[key]);
+        else root.style.removeProperty(property);
+      }
+      const value = raw('button_color');
+      if (value !== null) {
+        root.style.setProperty('--zeg-button', settings.button_color);
+        root.style.setProperty('--zeg-on-button', rating(0, value) >= rating(1, value) ? '#000' : '#fff');
+      }
+    }
+    listen(window.matchMedia('(prefers-color-scheme: dark)'), 'change', customizeColors);
+    customizeColors();
+    const setVerified = (value, exempt = false) => {
       valid = value && !blocked && !changing;
-      field.classList.toggle('zeg-email-verified', valid);
-      root.classList.toggle('is-verified', valid);
-      feedback.textContent = valid ? '✓ ' + success : required;
+      field.classList.toggle('zeg-email-verified', valid && !exempt);
+      root.classList.toggle('is-verified', valid && !exempt);
+      feedback.textContent = valid ? (exempt ? t('Checkout is permitted by a temporary account exemption.') : '✓ ' + confirmation) : prompt;
       onValidity(valid, valid ? email : '');
     };
     function render() {
@@ -250,7 +277,7 @@
         if (sequence !== revision || lifetime.signal.aborted) return;
         requireFresh = false;
         verifiedAddress = target;
-        message(success);
+        message(confirmation);
         heading.textContent = t('Email verified');
         heading.focus();
         waitingForResume = true;
@@ -279,7 +306,7 @@
             heading.textContent = t('Email verified');
           }
         } else if (verifiedAddress === email) verifiedAddress = '';
-        setVerified(trusted && !gate);
+        setVerified((trusted || result.exempt === true) && !gate, result.exempt === true && !trusted);
         if (valid && isOpen() && !generation && !waitingForResume) close();
       } catch {
         if (sequence === revision && !pending) setVerified(false);
@@ -399,7 +426,7 @@
       if (valid && normalize(field.value) === email) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      feedback.textContent = required;
+      feedback.textContent = prompt;
       if (settings.trigger === 'submit') void commitEdit(true);
       else if (!isEmail(email)) field.focus();
       else trigger.focus();

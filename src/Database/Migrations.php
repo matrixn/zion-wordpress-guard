@@ -6,7 +6,7 @@ namespace Zion\EmailGuard\Database;
 use RuntimeException;
 
 final class Migrations {
-	public const VERSION = 5;
+	public const VERSION = 6;
 
 	public function __construct( private readonly Connection $connection ) {}
 
@@ -32,6 +32,7 @@ final class Migrations {
 				'recipients'   => 'lookup_hash char(64) NOT NULL, ciphertext text NOT NULL, key_id varchar(32) NOT NULL, masked varchar(254) NOT NULL, updated_at datetime NOT NULL, PRIMARY KEY (lookup_hash), KEY updated (updated_at)',
 				'audit_head'   => 'id tinyint unsigned NOT NULL, last_id bigint unsigned NOT NULL DEFAULT 0, last_hash char(64) NOT NULL, anchor_id bigint unsigned NOT NULL DEFAULT 0, anchor_hash char(64) NOT NULL, PRIMARY KEY (id)',
 				'audit_counts' => 'bucket_hash char(64) NOT NULL, event_id bigint unsigned NOT NULL, hits bigint unsigned NOT NULL, expires_at datetime NOT NULL, mac char(64) NOT NULL, PRIMARY KEY (bucket_hash), UNIQUE KEY event (event_id), KEY expiry (expires_at)',
+				'exemptions'   => 'user_id bigint unsigned NOT NULL, account_hash char(64) NOT NULL, created_at datetime NOT NULL, expires_at datetime NOT NULL, PRIMARY KEY (user_id), KEY expiry (expires_at)',
 			);
 			foreach ( $definitions as $name => $definition ) {
 				$table = $c->table( $name );
@@ -55,6 +56,7 @@ final class Migrations {
 				$this->backfill_flow_budgets();
 			}
 			$this->upgrade_mail_audit();
+			$this->upgrade_control_center();
 			$table = $c->table( 'proofs' );
 			foreach ( array(
 				'cart_hash'       => "char(64) NOT NULL DEFAULT ''",
@@ -74,6 +76,54 @@ final class Migrations {
 		} finally {
 			$db->get_var( $db->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		}
+	}
+
+	private function upgrade_control_center(): void {
+		$c = $this->connection;
+		foreach ( array(
+			'flows'      => array(
+				'verified_at'          => 'datetime NULL',
+				'challenge_expires_at' => 'datetime NULL',
+				'associated_user'      => 'bigint unsigned NOT NULL DEFAULT 0',
+				'associated_order'     => 'bigint unsigned NOT NULL DEFAULT 0',
+				'revoked'              => 'tinyint unsigned NOT NULL DEFAULT 0',
+				'lock_until'           => 'datetime NULL',
+			),
+			'deliveries' => array(
+				'template_key' => "varchar(30) NOT NULL DEFAULT ''",
+				'subject_kind' => "varchar(20) NOT NULL DEFAULT ''",
+			),
+		) as $name => $columns ) {
+			$table = $c->table( $name );
+			foreach ( $columns as $column => $definition ) {
+				if ( ! $c->db->get_var( $c->db->prepare( 'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND COLUMN_NAME=%s', $table, $column ) ) ) {
+					$c->execute( "ALTER TABLE `$table` ADD COLUMN `$column` $definition" );
+				}
+			}
+		}
+		$table = $c->table( 'flows' );
+		if ( ! $c->db->get_var( "SHOW INDEX FROM `$table` WHERE Key_name='monitor_created'" ) ) {
+			$c->execute( "ALTER TABLE `$table` ADD KEY monitor_created (created_at,id)" );
+		}
+		if ( (int) get_option( 'zeg_schema_version', 0 ) < 6 ) {
+			$this->backfill_monitor();
+		}
+	}
+
+	private function backfill_monitor(): void {
+		$c      = $this->connection;
+		$f      = $c->table( 'flows' );
+		$t      = $c->table( 'challenges' );
+		$a      = $c->table( 'audit' );
+		$cursor = '';
+		do {
+			$rows       = $c->rows( $c->db->prepare( "SELECT id,generation FROM `$f` WHERE id>%s ORDER BY id LIMIT 250", $cursor ) );
+			$batch_size = count( $rows );
+			foreach ( $rows as $record ) {
+				$c->execute( $c->db->prepare( "UPDATE `$f` f LEFT JOIN `$t` t ON t.flow_id=f.id AND t.generation=f.generation SET f.challenge_expires_at=COALESCE(f.challenge_expires_at,t.expires_at),f.verified_at=COALESCE(f.verified_at,(SELECT e.created_at FROM `$a` e WHERE e.flow_id=f.id AND e.generation=f.generation AND e.event='verification_passed' ORDER BY e.id LIMIT 1)) WHERE f.id=%s AND f.generation=%d", $record['id'], $record['generation'] ) );
+				$cursor = $record['id'];
+			}
+		} while ( 250 === $batch_size );
 	}
 
 	private function upgrade_mail_audit(): void {

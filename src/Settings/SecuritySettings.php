@@ -135,7 +135,7 @@ final class SecuritySettings implements Integration {
 	}
 
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! \Zion\EmailGuard\Admin\Capabilities::permits( \Zion\EmailGuard\Admin\Capabilities::SECURITY ) ) {
 			wp_die( esc_html__( 'Access denied.', 'zion-email-guard' ) );
 		}
 		$p = $this->configuration->security();

@@ -70,7 +70,7 @@ final class Recipients {
 	}
 
 	public function reveal( string $lookup ): string {
-		if ( ! current_user_can( 'manage_options' ) || ! preg_match( '/^[a-f0-9]{64}$/D', $lookup ) ) {
+		if ( ! \Zion\EmailGuard\Admin\Capabilities::permits( \Zion\EmailGuard\Admin\Capabilities::REVEAL ) || ! preg_match( '/^[a-f0-9]{64}$/D', $lookup ) ) {
 			throw new RuntimeException( 'Recipient access denied.' );
 		}
 		$c     = $this->connection;

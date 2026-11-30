@@ -27,6 +27,8 @@ final class DeliveryEngine {
 			'message_id'     => $this->crypto->token() . '@' . $host,
 			'status'         => 'pending',
 			'reason'         => 'none',
+			'template_key'   => 'test' === $purpose ? 'dummy-otp' : 'verification-otp',
+			'subject_kind'   => '' !== ( new EmailTemplate() )->settings()['subject'] ? 'custom' : 'default',
 			'created_at'     => gmdate( 'Y-m-d H:i:s' ),
 			'updated_at'     => gmdate( 'Y-m-d H:i:s' ),
 		);

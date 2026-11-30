@@ -13,7 +13,7 @@ final class ErrorHandler {
 
 	public static function report( Throwable $error ): WP_Error {
 		// Deliberately omit exception message/trace: mail plugins can include secrets in exceptions.
-		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+		if ( ( defined( 'WP_DEBUG' ) && WP_DEBUG ) || ( new \Zion\EmailGuard\Settings\Configuration() )->control()['debug'] ) {
 			error_log( 'Zion Email Guard: protected operation failed (' . get_class( $error ) . ').' ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 		}
 		return self::error();

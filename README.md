@@ -4,13 +4,13 @@
 
 Standalone WordPress and WooCommerce email ownership verification by [Zion3D](https://zion3d.ro).
 
-Version 0.6.0 introduces a shared verification interface for registration and checkout. Configure it in **Settings → Zion Verification Interface**. [Frontend behavior and settings](docs/FRONTEND.md)
+Version 0.7.0 adds **Zion Email Guard → Control Center** to WordPress administration. Monitor verification, inspect safe mail and security metadata, manage explicit exemptions and configure the public interface. [Control Center guide](docs/CONTROL-CENTER.md)
 
 Version 0.6.0 is active on zion3d.ro with Strict checkout. [Deployment record](docs/DEPLOYMENT-0.6.0-2026-11-30.md)
 
 | Property | Value |
 | --- | --- |
-| Version | 0.6.0 |
+| Version | 0.7.0 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -22,7 +22,7 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 ## Implemented
 
 - Modular PSR-4 bootstrap, constructor injection, lazy container, integration registry, activation/deactivation, schema migrations, centralized failure handling and health checks.
-- Twelve prefixed InnoDB tables: flows, challenge generations, proofs, mail attempts, audit events, rate counters, anonymous sessions, pseudonymous checkout diagnostics, hashed public flow selectors, encrypted recipients, audit head and occurrence counters. Security decisions use database transactions and locks, never cache or transients.
+- Thirteen prefixed InnoDB tables include flows, challenge generations, proofs, mail attempts, audit events, rate counters, sessions, checkout diagnostics, hashed public selectors, encrypted recipients, audit head, occurrence counters and temporary exemptions. Security decisions use database transactions and locks.
 - Configurable six- to eight-digit CSPRNG OTPs (six by default), keyed HMAC storage, ten-minute challenges, five attempts, one-time challenge consumption, generation replacement, session/email/purpose binding and 15-minute verification proofs.
 - Secure HttpOnly SameSite=Strict one-hour session cookie; HTTPS required. Same-origin REST requests and session-bound CSRF tokens. No plaintext OTP or raw IP is stored; recipient addresses are encrypted, with masked list views and audited administrative reveals.
 - Transactional send reservations, network calls outside transactions, explicit accepted/failed/uncertain outcomes, interrupted-send recovery without OTP resends, correlated message IDs, responsive HTML/text templates, English/Romanian copy, branding and permission/nonce/rate-protected preview/test tools. See [mail and audit](docs/MAIL-AUDIT.md).
@@ -75,7 +75,7 @@ The Docker test project is named `zeg-foundation-tests` and uses isolated MariaD
 
 WP-CLI: `wp zion-email-guard health`, `wp zion-email-guard cleanup`, `wp zion-email-guard audit-check` and `wp zion-email-guard rotate-recipients` (bounded batches; see key-management documentation).
 
-Run `php tools/package.php` to create `build/zion-email-guard-0.6.0.zip`. The package uses the built-in PSR-4 loader and excludes development dependencies and test fixtures. Browser tests bind HTTPS only to localhost:9443 and install synthetic OTPs as keyed hashes using a guarded CLI fixture.
+Run `php tools/package.php` to create `build/zion-email-guard-0.7.0.zip`. The package uses the built-in PSR-4 loader and excludes development dependencies and test fixtures. Browser tests bind HTTPS only to localhost:9443 and install synthetic OTPs as keyed hashes using a guarded CLI fixture.
 
 ## Scope and limits
 

@@ -9,6 +9,7 @@ use Zion\EmailGuard\Core\ErrorHandler;
 use Zion\EmailGuard\Security\Guard;
 use Zion\EmailGuard\Verification\Email;
 use Zion\EmailGuard\Verification\CustomerIdentity;
+use Zion\EmailGuard\Settings\Configuration;
 
 final class Registration implements Integration {
 	private ?string $verified_insert = null;
@@ -16,7 +17,7 @@ final class Registration implements Integration {
 	private string $cart             = '';
 	private string $submission       = '';
 
-	public function __construct( private readonly Guard $guard, private readonly ?CustomerIdentity $identity = null, private readonly ?\Zion\EmailGuard\Database\Connection $connection = null ) {}
+	public function __construct( private readonly Guard $guard, private readonly ?CustomerIdentity $identity = null, private readonly ?\Zion\EmailGuard\Database\Connection $connection = null, private readonly Configuration $configuration = new Configuration() ) {}
 
 	public function register(): void {
 		add_filter( 'registration_errors', array( $this, 'validate' ), PHP_INT_MAX, 3 );
@@ -32,7 +33,7 @@ final class Registration implements Integration {
 	}
 
 	public function validate( WP_Error $errors, string $username, string $email ): WP_Error {
-		if ( ! $errors->has_errors() && ! $this->guard->allows( $email, 'registration' ) ) {
+		if ( $this->configuration->protected( 'registration' ) && ! $errors->has_errors() && ! $this->guard->allows( $email, 'registration' ) ) {
 			$errors->add( 'zeg_verification_required', ErrorHandler::error()->get_error_message() );
 		}
 		return $errors;
@@ -43,6 +44,9 @@ final class Registration implements Integration {
 			return $data;
 		}
 		$this->verified_insert = null;
+		if ( null === $this->checkout_email && ! $this->configuration->protected( 'registration' ) && ! \Zion\EmailGuard\SDK\PublicRegistration::active() ) {
+			return $data;
+		}
 		try {
 			$email = Email::normalize( $data['user_email'] ?? '' );
 		} catch ( \InvalidArgumentException ) {
@@ -88,7 +92,9 @@ final class Registration implements Integration {
 		$email                 = $this->verified_insert;
 		$this->verified_insert = null;
 		if ( null !== $email && $this->identity ) {
-			$this->identity->remember( $user_id, $email, $this->checkout_email === $email ? 'checkout' : 'registration' );
+			$purpose = $this->checkout_email === $email ? 'checkout' : 'registration';
+			$this->identity->remember( $user_id, $email, $purpose );
+			$this->guard->associate( $email, $purpose, $user_id, 0, $this->submission );
 		}
 	}
 }
