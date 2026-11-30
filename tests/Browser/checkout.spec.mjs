@@ -131,6 +131,18 @@ test('classic checkout uses the existing email field and modal, with server-back
     await contact.fill(email);
     await expect(page.locator('#place_order')).toBeDisabled();
     await expect(page.locator('input[type="email"]')).toHaveCount(1);
+    const nonce = await page.locator('input[name="woocommerce-process-checkout-nonce"]').inputValue();
+    const rejected = await page.request.post('/?wc-ajax=checkout', { form: {
+      'woocommerce-process-checkout-nonce': nonce,
+      billing_first_name: 'Zion', billing_last_name: 'Fixture', billing_country: 'RO',
+      billing_address_1: 'Strada Exemplului 1', billing_city: 'Bucuresti', billing_state: 'B',
+      billing_postcode: '010101', billing_phone: '0700000000', billing_email: email,
+      payment_method: 'cod', terms: '1',
+    } });
+    const denied = await rejected.json();
+    expect(denied.result).toBe('failure');
+    expect(denied.messages).toContain('Verify your email with Zion Email Guard');
+    expect(control('count')).toBe(before);
     const sent = page.waitForResponse((response) => response.url().endsWith('/zion-email-guard/v1/challenge'));
     await page.getByRole('button', { name: 'Confirm email address', exact: true }).click();
     const response = await sent;

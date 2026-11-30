@@ -1,5 +1,11 @@
 # Roadmap
 
+## 0.5.0 integration stage
+
+- [x] Final insertion authorization, audited provisioning, registration SDK and signed customer identity.
+- [x] Explicit strict/standard Blocks policy, cart binding, final submission reservation and classic fallback.
+- [ ] Provider-specific card/express sandbox qualification, renewals/refunds and third-party gateway acceptance.
+
 ## 0.4.0 transactional mail and audit
 
 - [x] wp_mail transport abstraction, durable send claims, uncertainty/recovery and message/generation correlation without OTP outbox storage.

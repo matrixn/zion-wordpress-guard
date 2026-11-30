@@ -29,7 +29,29 @@ $assert( ! $service->verify( $flow_id, $code ), 'OTP replay denied.' );
 $assert( ! $service->authorize( 'other@example.test', 'registration' ), 'Email binding.' );
 $assert( ! $service->authorize( 'owner@example.test', 'checkout' ), 'Purpose binding.' );
 $assert( ! $registration->validate( new WP_Error(), 'owner', 'owner@example.test' )->has_errors(), 'Verified registration allowed.' );
-$assert( ! $service->authorize( 'owner@example.test', 'registration' ), 'Registration proof consumed.' );
+$assert( $service->authorize( 'owner@example.test', 'registration' ), 'Friendly validation leaves proof for final insertion.' );
+$assert( is_int( \Zion\EmailGuard\SDK\PublicRegistration::create( 'owner-zeg-sdk', 'owner@example.test', wp_generate_password() ) ), 'SDK creates verified account.' );
+$assert( ! $service->authorize( 'owner@example.test', 'registration' ), 'Final insertion consumes registration proof.' );
+$users_before = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->users" );
+$meta_before  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->usermeta" );
+$assert( is_wp_error( \Zion\EmailGuard\SDK\PublicRegistration::create( 'unverified-zeg-sdk', 'unverified-zeg-sdk@example.test', wp_generate_password() ) ), 'Public SDK cannot use CLI exemption.' );
+$assert( $users_before === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->users" ) && $meta_before === (int) $wpdb->get_var( "SELECT COUNT(*) FROM $wpdb->usermeta" ), 'Unverified insertion creates zero users and zero metadata.' );
+$identity = new \Zion\EmailGuard\Verification\CustomerIdentity( $crypto, $configuration );
+$owner    = get_user_by( 'login', 'owner-zeg-sdk' );
+update_option( 'zeg_identity_days', 30 );
+update_option( 'zeg_identity_mode', 'first' );
+$assert( ! $identity->trusts( $owner->ID, 'owner@example.test' ), 'First-checkout policy requires a checkout verification after registration.' );
+update_option( 'zeg_identity_mode', 'remember' );
+$assert( $identity->trusts( $owner->ID, 'owner@example.test' ) && ! $identity->trusts( 0, 'owner@example.test' ) && ! $identity->trusts( $owner->ID, 'other@example.test' ), 'Authenticated trust requires the precise verified address and user.' );
+wp_update_user(
+	array(
+		'ID'         => $owner->ID,
+		'user_email' => 'owner-changed@example.test',
+	)
+);
+$assert( ! $identity->trusts( $owner->ID, 'owner@example.test' ), 'Changing the account address invalidates remembered billing identity.' );
+update_option( 'zeg_identity_days', 0 );
+update_option( 'zeg_identity_mode', 'every' );
 
 $flow_id = $service->issue( 'exhaust@example.test', 'registration', '192.0.2.1' );
 $code    = $last_code;

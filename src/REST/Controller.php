@@ -45,7 +45,8 @@ final class Controller implements Integration {
 		private readonly Turnstile $turnstile,
 		private readonly Logger $audit,
 		private readonly Crypto $crypto,
-		private readonly Configuration $configuration
+		private readonly Configuration $configuration,
+		private readonly ?\Zion\EmailGuard\Verification\CustomerIdentity $identity = null
 	) {}
 
 	public function register(): void {
@@ -157,7 +158,7 @@ final class Controller implements Integration {
 			$this->limiter->enforce( 'public-session:' . $session, $policy['public_session_window'], 600 );
 			if ( 'status' === $action ) {
 				$this->limiter->enforce( 'status:' . $session, $policy['status_session_window'], 600 );
-				$verified = 'GET' === $request->get_method() ? $this->verification->flow_verified( $this->flows->resolve( $params['flow'] ) ) : $this->verification->authorize( $params['email'], $params['purpose'] );
+				$verified = 'GET' === $request->get_method() ? $this->verification->flow_verified( $this->flows->resolve( $params['flow'] ) ) : ( ( 'checkout' === $params['purpose'] && $this->identity && $this->identity->trusts( get_current_user_id(), $params['email'] ) ) || $this->verification->authorize( $params['email'], $params['purpose'] ) );
 				if ( 'GET' === $request->get_method() ) {
 					$this->audit->record( $verified ? 'proof_authorized' : 'proof_denied', $session );
 				}
@@ -178,6 +179,9 @@ final class Controller implements Integration {
 				if ( ! $this->verification->verify( $flow['id'], $params['otp'], (int) $flow['generation'] ) ) {
 					$this->limiter->allow( 'failed-ip:' . $ip_key, 100000, 3600 );
 					return $this->error( 'zeg_invalid_verification', __( 'The code is invalid, expired or unavailable. Request a new code if needed.', 'zion-email-guard' ), 403 );
+				}
+				if ( 'checkout' === $purpose && $this->identity && get_current_user_id() > 0 ) {
+					$this->identity->remember_verified_hash( get_current_user_id(), $flow['email_hash'] );
 				}
 				return $this->success(
 					'zeg_verified',

@@ -15,7 +15,9 @@ wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/public-api.ph
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/mail-audit.php --use-include
 wp plugin install woocommerce --version="${ZEG_WC_VERSION:-11.3.1}" --activate
 wp plugin get woocommerce --field=version
+wp option update woocommerce_custom_orders_table_enabled "${ZEG_HPOS:-yes}"
 wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/woocommerce.php --use-include
+wp eval-file wp-content/plugins/zion-email-guard/tests/Integration/checkout-payments.php --use-include
 wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/blocks.php --use-include
 wp --context=frontend eval-file wp-content/plugins/zion-email-guard/tests/Integration/journeys.php --use-include
 # Leaves the isolated environment available for diagnosis. Remove only this project via docker compose down -v.

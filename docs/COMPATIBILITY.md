@@ -1,5 +1,7 @@
 # Compatibility and qualification
 
+Version 0.5.0 reviews WordPress 7.1.5 and WooCommerce 11.3.1. It gates native Blocks only on the qualified WooCommerce release and serves classic checkout on other versions. The test harness exercises HPOS and legacy order storage, Store API batch and both REST routing formats. See the current implementation status for the executed results. The older qualification notes below apply to their named stages.
+
 ## 0.4.0 mail/audit evidence
 
 The fresh Linux PHP 8.2.36 / 8.4.28 / 8.5.13 matrix on WP 7.1.5, WC 11.3.1 and MariaDB 11.4.13 passed **295 assertions per version**, including 60 mail/audit assertions before WooCommerce installation. Windows PHP 8.2.17 / 8.4.14 and Linux 8.5.13 passed PHPUnit 15 tests / 37 assertions. All nine HTTPS Chromium tests passed, including administrative mail/audit access, nonce rejection, dummy preview/test, reveal and export. Mail/receipt/network outcomes are controlled fixtures; they do not certify real provider delivery or every SMTP plugin/mail client. The renderer supplies HTML/text through WordPress PHPMailer, with explicit limitations for plugins replacing wp_mail. See MAIL-AUDIT.md and the latest implementation-status section for deployment results. Earlier live inbox/checkout evidence below belongs to its exact older packages.

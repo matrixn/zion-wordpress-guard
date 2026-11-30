@@ -20,4 +20,10 @@ $assert( 0 === (int) $row['cancelled'] && $count === (int) $wpdb->get_var( "SELE
 ( new Zion\EmailGuard\Database\Migrations( $connection ) )->migrate();
 $row = $connection->row( $wpdb->prepare( "SELECT * FROM `$flows` WHERE id=%s", $migration_flow_id ) );
 $assert( 4 === (int) $row['failed_attempts'] && Zion\EmailGuard\Database\Migrations::VERSION === (int) get_option( 'zeg_schema_version' ), 'Migration is idempotent and records current schema version.' );
+$proof_table = $connection->table( 'proofs' );
+$proof_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$proof_table`" );
+$connection->execute( "ALTER TABLE `$proof_table` DROP COLUMN cart_hash, DROP COLUMN account_claimed, DROP COLUMN submission_hash" );
+update_option( 'zeg_schema_version', 4 );
+( new Zion\EmailGuard\Database\Migrations( $connection ) )->migrate();
+$assert( $proof_count === (int) $wpdb->get_var( "SELECT COUNT(*) FROM `$proof_table` WHERE cart_hash='' AND account_claimed=0 AND submission_hash=''" ), 'The version-four upgrade preserves proofs and initializes all claim fields.' );
 WP_CLI::success( 'Security migration: ' . $assertions . ' assertions passed.' );

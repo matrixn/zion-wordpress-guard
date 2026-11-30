@@ -8,7 +8,7 @@ Version 0.4.0 was [deployed and checked on zion3d.ro](docs/DEPLOYMENT-0.4.0-2026
 
 | Property | Value |
 | --- | --- |
-| Version | 0.4.0 |
+| Version | 0.5.0 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -31,6 +31,10 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 - Public WordPress registration gate, WooCommerce customer-registration gate, classic checkout validation and strict Store API pre-callback gate. Authenticated customers are subject to the same billing-email checks.
 - Native Checkout Blocks integration: a server-side gate stops the Checkout block before its PHP render callback or browser initialization. Verification resumes Checkout through WooCommerce's cart-only customer endpoint and a fresh authorized page render. An inline React portal under the native email field, validation-store errors and the documented `disableCheckoutFor` action require re-verification when the contact email changes or its proof expires.
 - Verification widget, shortcode, administrator-only health/audit screen, retention setting, Site Health, bounded cleanup, privacy-policy suggestion and WP-CLI health/cleanup commands.
+
+## Checkout and account policies
+
+Strict Checkout Blocks is the default. Standard mode allows internal drafts and still verifies final submission. See Settings → Zion Email Guard for both modes, the authenticated identity trust period and compatibility warnings. Registration is checked again against the normalized address at insertion. Custom public forms can use the [integration SDK](docs/INTEGRATIONS.md).
 
 ## Cart and checkout session administration
 
@@ -68,7 +72,7 @@ The Docker test project is named `zeg-foundation-tests` and uses isolated MariaD
 
 WP-CLI: `wp zion-email-guard health`, `wp zion-email-guard cleanup`, `wp zion-email-guard audit-check` and `wp zion-email-guard rotate-recipients` (bounded batches; see key-management documentation).
 
-Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.4.0.zip`. Earlier exact release archives are retained. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. Browser tests bind HTTPS only to localhost:9443; synthetic OTPs are installed only as keyed hashes through guarded CLI fixtures, never through a product endpoint.
+Create an installable ZIP with `php tools/package.php`: `build/zion-email-guard-0.5.0.zip`. Earlier exact release archives are retained. This package uses the built-in PSR-4 loader and excludes tests, fixtures, vendor, node_modules and Git metadata. Browser tests bind HTTPS only to localhost:9443; synthetic OTPs are installed only as keyed hashes through guarded CLI fixtures, never through a product endpoint.
 
 ## Scope and limits
 

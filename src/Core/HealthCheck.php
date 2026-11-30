@@ -31,6 +31,12 @@ final class HealthCheck {
 
 	public function warnings(): array {
 		$warnings = array();
+		if ( class_exists( 'WooCommerce' ) ) {
+			$warnings[] = __( 'Review third-party express gateways before enabling them. Zion hides WooCommerce express blocks and protects native checkout routes. Disable standalone gateway endpoints unless the gateway explicitly integrates verification.', 'zion-email-guard' );
+			if ( ! $this->configuration->supports_blocks() ) {
+				$warnings[] = __( 'This WooCommerce version is outside the tested Blocks integration. Zion serves classic checkout in its place and blocks the new-order Store API. Use the classic checkout shortcode until compatibility is qualified.', 'zion-email-guard' );
+			}
+		}
 		foreach ( array_merge( (array) get_option( 'active_plugins', array() ), array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) ) as $plugin ) {
 			if ( preg_match( '#(?:wp-mail-logging|email-log|post-smtp|wp-mail-smtp|fluent-smtp|fluentmail|check-email|smtp-mailer)/#i', $plugin ) ) {
 				$warnings[] = __( 'An SMTP or mail-logging integration is active. Inspect its logging/debug/queue settings: verification bodies contain transient OTPs. Exclude messages carrying X-Zeg-Message-ID from body logging and persistent queues. Detection does not mean logging is enabled; other plugins may also capture mail. Do not disable SMTP transport.', 'zion-email-guard' );

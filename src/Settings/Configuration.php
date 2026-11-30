@@ -61,7 +61,19 @@ final class Configuration {
 	}
 
 	public function strict_checkout(): bool {
-		// Mandatory in the foundation; a weaker mode must not be enabled accidentally.
-		return true;
+		return 'standard' !== get_option( 'zeg_checkout_mode', 'strict' );
+	}
+
+	public function supports_blocks(): bool {
+		return function_exists( 'WC' ) && version_compare( WC()->version, '11.3.1', '==' );
+	}
+
+	public function identity_mode(): string {
+		$mode = get_option( 'zeg_identity_mode', 'every' );
+		return in_array( $mode, array( 'first', 'remember' ), true ) ? $mode : 'every';
+	}
+
+	public function identity_days(): int {
+		return max( 0, min( 365, (int) get_option( 'zeg_identity_days', 0 ) ) );
 	}
 }

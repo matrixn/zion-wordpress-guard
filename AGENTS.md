@@ -1,5 +1,7 @@
 # Zion Email Guard — permanent project instructions
 
+- Checkout policy defaults to strict. Standard mode is explicitly selected and permits internal drafts while retaining the final submission gate. Bind checkout proof to the cookie-based WooCommerce session and atomically claim fresh proofs for a single submission. Keep core permission checks and existing-order lifecycles intact. Require verified, exact normalized insertion data for public accounts and audit privileged provisioning exemptions.
+
 Read this file before every implementation stage. Standalone GPL-2.0-or-later WordPress plugin by Zion3D, https://zion3d.ro. Slug/text domain `zion-email-guard`, namespace `Zion\EmailGuard`, initial version 0.1.0. Tagline: Verify first. Trust by design.
 
 ## Architecture and conventions

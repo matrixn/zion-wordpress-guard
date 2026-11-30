@@ -6,7 +6,7 @@ namespace Zion\EmailGuard\Database;
 use RuntimeException;
 
 final class Migrations {
-	public const VERSION = 4;
+	public const VERSION = 5;
 
 	public function __construct( private readonly Connection $connection ) {}
 
@@ -55,6 +55,16 @@ final class Migrations {
 				$this->backfill_flow_budgets();
 			}
 			$this->upgrade_mail_audit();
+			$table = $c->table( 'proofs' );
+			foreach ( array(
+				'cart_hash'       => "char(64) NOT NULL DEFAULT ''",
+				'account_claimed' => 'tinyint unsigned NOT NULL DEFAULT 0',
+				'submission_hash' => "char(64) NOT NULL DEFAULT ''",
+			) as $column => $definition ) {
+				if ( ! $db->get_var( $db->prepare( 'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=%s AND COLUMN_NAME=%s', $table, $column ) ) ) {
+					$c->execute( "ALTER TABLE `$table` ADD COLUMN `$column` $definition" );
+				}
+			}
 			add_option( 'zeg_security', array(), '', false );
 			add_option( 'zeg_mail', array(), '', false );
 			update_option( 'zeg_schema_version', self::VERSION, false );

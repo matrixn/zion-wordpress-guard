@@ -62,12 +62,15 @@ final class Plugin {
 			if ( (int) get_option( 'zeg_schema_version', 0 ) !== Migrations::VERSION ) {
 				( new Migrations( $c->get( Connection::class ) ) )->migrate();
 			}
-			$registry = new IntegrationRegistry();
+			$identity = new \Zion\EmailGuard\Verification\CustomerIdentity( $c->get( Crypto::class ), $c->get( Configuration::class ) );
+			$identity->register();
+			$registration = new Registration( $c->get( Guard::class ), $identity, $c->get( Connection::class ) );
+			$registry     = new IntegrationRegistry();
 			$registry->register(
 				new ClientAssets(),
 				new \Zion\EmailGuard\Admin\MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) ),
-				new Registration( $c->get( Guard::class ) ),
-				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ) ),
+				$registration,
+				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ), $identity ),
 				new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
 				new Widget(),
 				new Dashboard( $c->get( Connection::class ), $c->get( HealthCheck::class ) ),
@@ -99,7 +102,7 @@ final class Plugin {
 				);
 			}
 			if ( class_exists( 'WooCommerce' ) ) {
-				$registry->register( new Checkout( $c->get( Guard::class ) ), new BlocksGate( $c->get( Guard::class ) ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ), new JourneyDashboard( $c->get( Journeys::class ) ) );
+				$registry->register( new Checkout( $c->get( Guard::class ), $registration, $c->get( Configuration::class ), $identity, $c->get( Connection::class ) ), new BlocksGate( $c->get( Guard::class ), $c->get( Configuration::class ), $identity ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ), new JourneyDashboard( $c->get( Journeys::class ) ) );
 			}
 		} catch ( Throwable $error ) {
 			ErrorHandler::report( $error );
@@ -113,6 +116,7 @@ final class Plugin {
 			return $errors;
 		};
 		add_filter( 'registration_errors', $deny, PHP_INT_MAX );
+		add_filter( 'wp_pre_insert_user_data', static fn( array $data, bool $update ): array => $update ? $data : array(), PHP_INT_MAX, 2 );
 		add_filter( 'woocommerce_registration_errors', $deny, PHP_INT_MAX );
 		add_action(
 			'woocommerce_after_checkout_validation',

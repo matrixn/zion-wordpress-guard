@@ -193,10 +193,10 @@ final class VerificationService {
 	public function flow_verified( array $flow ): bool {
 		$c     = $this->connection;
 		$table = $c->table( 'proofs' );
-		return null !== $c->row( $c->db->prepare( "SELECT flow_id FROM `$table` WHERE flow_id=%s AND session_hash=%s AND email_hash=%s AND purpose=%s AND consumed=0 AND expires_at>UTC_TIMESTAMP()", $flow['id'], $this->sessions->current(), $flow['email_hash'], $flow['purpose'] ) );
+		return null !== $c->row( $c->db->prepare( "SELECT flow_id FROM `$table` WHERE flow_id=%s AND session_hash=%s AND email_hash=%s AND purpose=%s AND consumed=0 AND submission_hash='' AND expires_at>UTC_TIMESTAMP()", $flow['id'], $this->sessions->current(), $flow['email_hash'], $flow['purpose'] ) );
 	}
 
-	public function authorize( string $email, string $purpose, bool $consume = false ): bool {
+	public function authorize( string $email, string $purpose, bool $consume = false, string $cart = '', bool $claim_account = false, string $submission = '', bool $claim_submission = false ): bool {
 		$email_hash = $this->crypto->digest( 'email', Email::normalize( $email ) );
 		$purpose    = Email::purpose( $purpose );
 		$session    = $this->sessions->current();
@@ -204,10 +204,12 @@ final class VerificationService {
 		$db         = $c->db;
 		$table      = $c->table( 'proofs' );
 		return $c->transaction(
-			function () use ( $c, $db, $table, $email_hash, $session, $purpose, $consume ): bool {
+			function () use ( $c, $db, $table, $email_hash, $session, $purpose, $consume, $cart, $claim_account, $submission, $claim_submission ): bool {
 				$this->lock_session( $session );
-				$proof = $c->row( $db->prepare( "SELECT flow_id FROM `$table` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND consumed=0 AND expires_at>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
-				if ( ! $proof ) {
+				$proof           = $c->row( $db->prepare( "SELECT flow_id,cart_hash,account_claimed,submission_hash FROM `$table` WHERE session_hash=%s AND email_hash=%s AND purpose=%s AND consumed=0 AND expires_at>UTC_TIMESTAMP() LIMIT 1 FOR UPDATE", $session, $email_hash, $purpose ) );
+				$cart_hash       = '' === $cart ? '' : $this->crypto->digest( 'checkout-cart', $cart );
+				$submission_hash = '' === $submission ? '' : $this->crypto->digest( 'checkout-submit', $submission );
+				if ( ! $proof || ( '' !== $proof['submission_hash'] && ! hash_equals( $proof['submission_hash'], $submission_hash ) ) || ( '' !== $cart_hash && '' !== $proof['cart_hash'] && ! hash_equals( $proof['cart_hash'], $cart_hash ) ) || ( $claim_account && (int) $proof['account_claimed'] ) ) {
 					$this->audit->record(
 						'proof_denied',
 						$session,
@@ -227,6 +229,15 @@ final class VerificationService {
 						)
 					);
 					return false;
+				}
+				if ( '' !== $cart_hash && '' === $proof['cart_hash'] ) {
+					$c->execute( $db->prepare( "UPDATE `$table` SET cart_hash=%s WHERE flow_id=%s", $cart_hash, $proof['flow_id'] ) );
+				}
+				if ( $claim_submission && '' !== $submission_hash && '' === $proof['submission_hash'] ) {
+					$c->execute( $db->prepare( "UPDATE `$table` SET submission_hash=%s WHERE flow_id=%s", $submission_hash, $proof['flow_id'] ) );
+				}
+				if ( $claim_account ) {
+					$c->execute( $db->prepare( "UPDATE `$table` SET account_claimed=1 WHERE flow_id=%s", $proof['flow_id'] ) );
 				}
 				$flows   = $c->table( 'flows' );
 				$flow    = $c->row( $db->prepare( "SELECT * FROM `$flows` WHERE id=%s", $proof['flow_id'] ) );
@@ -258,6 +269,29 @@ final class VerificationService {
 			'generation'     => (int) $flow['generation'],
 			'purpose'        => $flow['purpose'],
 			'recipient_hash' => $flow['email_hash'],
+		);
+	}
+
+	public function record_remembered_checkout( string $email ): void {
+		$this->audit->record(
+			'checkout_allowed',
+			$this->crypto->digest( 'identity-checkout', (string) get_current_user_id() ),
+			array(
+				'purpose'        => 'checkout',
+				'recipient_hash' => $this->crypto->digest( 'email', Email::normalize( $email ) ),
+				'reason'         => 'accepted',
+			)
+		);
+	}
+
+	public function record_provisioning(): void {
+		$this->audit->record(
+			'administrative_bypass',
+			$this->crypto->digest( 'provisioning', (string) get_current_user_id() ),
+			array(
+				'purpose' => 'registration',
+				'reason'  => 'manual',
+			)
 		);
 	}
 

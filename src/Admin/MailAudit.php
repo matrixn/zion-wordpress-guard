@@ -34,23 +34,8 @@ final class MailAudit implements Integration {
 		add_action(
 			'updated_option',
 			function ( string $option ): void {
-				if ( in_array( $option, array( 'zeg_mail', 'zeg_retention_days', 'zeg_journeys_enabled' ), true ) ) {
+				if ( in_array( $option, array( 'zeg_mail', 'zeg_retention_days', 'zeg_journeys_enabled', 'zeg_checkout_mode', 'zeg_identity_days', 'zeg_identity_mode' ), true ) ) {
 					$this->audit->record( 'configuration_changed', $this->actor(), array( 'reason' => 'changed' ) );
-				}
-			}
-		);
-		add_action(
-			'user_register',
-			function (): void {
-				if ( is_admin() && current_user_can( 'create_users' ) ) {
-					$this->audit->record(
-						'administrative_bypass',
-						$this->actor(),
-						array(
-							'reason'  => 'manual',
-							'purpose' => 'registration',
-						)
-					);
 				}
 			}
 		);

@@ -12,7 +12,9 @@ $race_env       = array_merge(
 		'ZEG_RACE_OTP'   => $last_code,
 	)
 );
-foreach ( array( 'verify', 'authorize' ) as $operation ) {
+$checkout_race  = $service->issue( 'race-checkout@example.test', 'checkout', '192.0.2.10' );
+$assert( $service->verify( $checkout_race, $last_code ), 'Checkout race proof established.' );
+foreach ( array( 'verify', 'authorize', 'checkout' ) as $operation ) {
 	$race_env['ZEG_RACE_OPERATION'] = $operation;
 	$processes                      = array();
 	$process_pipes                  = array();

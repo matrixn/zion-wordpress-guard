@@ -1,4 +1,12 @@
-# Implementation status — 0.4.0
+# Implementation status — 0.5.0
+
+## Server-side integrations
+
+See [INTEGRATIONS.md](INTEGRATIONS.md) for reviewed source paths, strict and standard behavior, the SDK, authenticated identity policy and gateway boundaries. Schema v5 adds cart, submission and account-claim state to proofs. Version 0.4.0 evidence below is historical.
+
+Local WordPress 7.1.5 and WooCommerce 11.3.1 on MariaDB 11.4.13 passed 331 assertions on PHP 8.2.36 and 330 on PHP 8.4.28 and 8.5.13. The later 8.2 run added an assertion for the separate first-checkout identity setting. WooCommerce, offline payment, Blocks and diagnostics suites also passed on PHP 8.2 with HPOS disabled. The 12 offline payment assertions use real COD and BACS gateway code in disposable stores. They cover denial before payment, verified submission, verified Blocks account creation and replay. No payment provider sandbox was configured. Card and express claims are limited to rejection of synthetic new-order requests and suppression of native express blocks.
+
+Ten Chromium HTTPS tests passed, including native guest and authenticated checkout, classic checkout, and direct POST rejection through both Store API routing formats. Composer validation, PHP lint, WordPress PHPCS, PHPStan, ESLint and PHPUnit passed. PHPUnit ran 15 tests and 37 assertions on PHP 8.2, 8.4 and 8.5. The CI configuration covers both HPOS settings. These are local results.
 
 Date: 2026-11-30. Working standalone plugin with native Checkout Blocks integration. Qualification is limited to the environments and flows below; no universal production certification is claimed.
 

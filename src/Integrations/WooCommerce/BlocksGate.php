@@ -8,7 +8,7 @@ use Zion\EmailGuard\Security\Guard;
 
 /** Stops Checkout's PHP render callback as well as its browser initialization until verification. */
 final class BlocksGate implements Integration {
-	public function __construct( private readonly Guard $guard ) {}
+	public function __construct( private readonly Guard $guard, private readonly \Zion\EmailGuard\Settings\Configuration $configuration = new \Zion\EmailGuard\Settings\Configuration(), private readonly ?\Zion\EmailGuard\Verification\CustomerIdentity $identity = null ) {}
 
 	public function register(): void {
 		// Run after core's pre-render filters, which may otherwise replace an earlier short-circuit.
@@ -41,10 +41,17 @@ final class BlocksGate implements Integration {
 	}
 
 	public function before_render( ?string $content, array $block ): ?string {
+		if ( ! is_admin() && in_array( $block['blockName'] ?? '', array( 'woocommerce/checkout-express-payment-block', 'woocommerce/cart-express-payment-block' ), true ) ) {
+			return '';
+		}
 		if ( 'woocommerce/checkout' !== ( $block['blockName'] ?? '' ) || is_admin() || ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) ) {
 			return $content;
 		}
-		if ( '' !== $this->verified_email() ) {
+		if ( ! $this->configuration->supports_blocks() ) {
+			$this->assets( false, true );
+			return do_shortcode( '[woocommerce_checkout]' );
+		}
+		if ( ! $this->configuration->strict_checkout() || '' !== $this->verified_email() ) {
 			return $content;
 		}
 		$this->assets( false );
@@ -53,7 +60,9 @@ final class BlocksGate implements Integration {
 
 	public function verified_email(): string {
 		$email = function_exists( 'WC' ) && WC()->customer ? WC()->customer->get_billing_email() : '';
-		return $this->guard->allows( $email, 'checkout' ) ? strtolower( trim( $email ) ) : '';
+		$email = Checkout::normalize( $email );
+		$cart  = Checkout::cart_context();
+		return '' !== $email && '' !== $cart && ( ( $this->identity && $this->identity->trusts( get_current_user_id(), $email ) ) || $this->guard->allows( $email, 'checkout', false, $cart ) ) ? $email : '';
 	}
 
 	public function assets( bool $native, bool $classic = false ): void {

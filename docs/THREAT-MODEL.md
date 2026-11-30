@@ -1,5 +1,7 @@
 # Threat model
 
+Version 0.5.0 checks the normalized address after customer-data filters and before WordPress user persistence. Multi-request proof reuse is prevented by an atomic submission claim. Account creation from the same checkout has a separate one-time claim. Strict mode binds the normal WooCommerce cookie session and checks new-order Store API requests before callbacks. Token-only checkout and unqualified Blocks versions fail closed. Standard mode deliberately permits unverified intermediate drafts while still protecting submission and payment. See [INTEGRATIONS.md](INTEGRATIONS.md) for the exact gateway and provisioning boundaries.
+
 ## 0.4.0 mail and audit boundary
 
 New threats include duplicate SMTP calls, crashes after transport acceptance, cancellation during a send, persistent OTP leakage through external mail logs/queues, header/template injection, forged provider receipts, recipient disclosure, stolen ciphertext, lost encryption keys, audit edits/deletion/snapshot rollback and log flooding. Durable claims precede network calls; unknown outcomes close verification and recover without retransmission. Fixed escaped templates, non-secret subject variables and scoped PHPMailer hooks limit injection/cross-mail contamination. Only a signature-validating trusted adapter can supply provider outcomes; no public webhook ships.

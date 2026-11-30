@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 — 2026-11-30
+
+- Recheck exact normalized public account email immediately before user persistence and provide a public registration SDK. Audit privileged provisioning.
+- Add explicit strict and standard Blocks modes, WooCommerce session binding, atomic final submission claims and classic fallback outside the tested Blocks version.
+- Recheck actual billing email before new-order saves and payment on integrated paths. Add signed versioned customer identity records, optional trust period and account-email invalidation.
+
 ## 0.4.0 — 2026-11-30
 
 - Reuse wp_mail through a transport abstraction, with concurrency-safe correlated send reservations, explicit acceptance/failure/uncertainty, network calls outside transactions and bounded recovery without persistent OTP bodies or automatic retries.

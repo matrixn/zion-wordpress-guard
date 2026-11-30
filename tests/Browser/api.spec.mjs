@@ -1,5 +1,13 @@
 import { test, expect } from '@playwright/test';
 
+test('pretty and plain Store API checkout cannot submit without proof', async ({ request }) => {
+  for (const route of ['/wp-json/wc/store/v1/checkout', '/?rest_route=/wc/store/v1/checkout']) {
+    const response = await request.post(route, { data: { billing_address: { email: 'direct-fixture@example.test' } } });
+    expect(response.status()).toBe(403);
+    expect((await response.json()).code).toBe('zeg_verification_required');
+  }
+});
+
 test('public API HTTP schemas, cache headers, cookie flags and session isolation', async ({ request, playwright }) => {
   const origin = 'https://localhost:9443';
   const endpoint = origin + '/wp-json/zion-email-guard/v1/';
