@@ -124,6 +124,7 @@ final class ControlSettings {
 			$fields[ $key ] = array( ucfirst( str_replace( '_', ' ', $key ) ), 'security', 'list' );
 		}
 		$fields['proxy_header']     = array( 'Trusted proxy header', 'security', 'enum', array( 'none', 'x-forwarded-for', 'cf-connecting-ip' ) );
+		$fields['syntax']           = array( 'Email syntax validation', 'security', 'enum', array( 'php', 'WordPress' ) );
 		$fields['dns_check']        = array( 'Check domain mail routing with DNS', 'security', 'bool' );
 		$fields['block_disposable'] = array( 'Block disposable domains', 'security', 'bool' );
 		return $fields;

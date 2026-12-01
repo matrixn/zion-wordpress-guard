@@ -10,7 +10,7 @@ Version 0.7.0 is active on zion3d.ro with Strict checkout and verified schema 6.
 
 | Property | Value |
 | --- | --- |
-| Version | 0.7.0 |
+| Version | 0.7.1 |
 | Slug / text domain | `zion-email-guard` |
 | Namespace | `Zion\EmailGuard` |
 | License | GPL-2.0-or-later |
@@ -37,23 +37,23 @@ This is a working **foundation release for isolated/staging evaluation**, not a 
 
 ## Checkout and account policies
 
-Strict Checkout Blocks is the default. Standard mode allows internal drafts and still verifies final submission. See Settings → Zion Email Guard for both modes, the authenticated identity trust period and compatibility warnings. Registration is checked again against the normalized address at insertion. Custom public forms can use the [integration SDK](docs/INTEGRATIONS.md).
+Strict Checkout Blocks is the default. Standard mode allows internal drafts and still verifies final submission. See Zion Email Guard → Settings → General for both modes, the authenticated identity trust period and compatibility warnings. Registration is checked again against the normalized address at insertion. Custom public forms can use the [integration SDK](docs/INTEGRATIONS.md).
 
 ## Cart and checkout session administration
 
-Open **Settings → Zion — Checkout sessions** for the latest 100 sessions: cart reached, checkout reached, email entered, code sent, email verified, order submitted and last observed activity (UTC). Inactivity after 30 minutes is shown as possible abandonment, including a distinct status after email entry. These are session observations, not unique-person or paid-order totals. Email entry is a flag: the address itself is never stored in the report. Verification and submission milestones are server-only.
+Open **Zion Email Guard → Checkout sessions** for the latest 100 sessions, with cart, checkout and verification milestones and last observed activity (UTC). Inactivity after 30 minutes is shown as possible abandonment, including a distinct status after email entry. The email-entry milestone records whether an address was entered. Verification and submission milestones are server-only.
 
-Collection is enabled by default and can be disabled under **Settings → Zion Email Guard**. Records follow the configured 1–90 day retention (30 by default). Visible-tab heartbeats run every two minutes; blocked scripts, expired one-hour session cookies and multiple tabs limit attribution. Review the supplied privacy-policy text and site consent configuration. See [inline checkout and diagnostics](docs/INLINE-CHECKOUT-AND-SESSIONS.md).
+Collection is enabled by default and can be disabled under **Zion Email Guard → Settings → Privacy and Data**. Records follow the configured 1–90 day retention (30 by default). Visible-tab heartbeats run every two minutes; blocked scripts, expired one-hour session cookies and multiple tabs limit attribution. Review the supplied privacy-policy text and site consent configuration. See [inline checkout and diagnostics](docs/INLINE-CHECKOUT-AND-SESSIONS.md).
 
 ## Staging installation
 
 1. Copy this project into `wp-content/plugins/zion-email-guard`, excluding development dependencies, tests and repository metadata. Composer is optional at runtime: the plugin includes a small PSR-4 loader.
 2. Use HTTPS and a database user permitted to create InnoDB tables and acquire advisory locks. Activate on a single WordPress site. Multisite activation is rejected.
-3. Check **Settings → Zion Email Guard** and **Tools → Site Health**. Arrange reliable WP-Cron execution for retention.
+3. Check **Zion Email Guard → Settings** and **Tools → Site Health**. Arrange reliable WP-Cron execution for retention.
 4. Standard WP and WooCommerce registration forms receive widgets automatically. Classic checkout uses its existing billing-email field with inline confirmation. A standalone page can contain `[zion_email_guard]` or `[zion_email_guard purpose="checkout"]`.
 5. Verify the same address you submit in the registration/billing form. Verification is scoped to this browser session and purpose; changing email requires a new verification.
 6. Checkout Blocks automatically displays the verification gate. No shortcode, page edit or theme change is required. The same checkout URL shows a contact field with a confirmation link and OTP modal. The order button remains disabled. Initial verification reloads this same URL once to safely initialize native Blocks; there is no separate confirmation page. Subsequent email changes use the modal directly below the native field without navigation. Existing completed-order thank-you pages are not gated.
-7. Review **Settings → Zion — Verification security**. Adjust shared-IP budgets and configure only the reverse proxies you actually trust. Optional DNS/Turnstile require an explicit choice; Turnstile secrets are encrypted or provided through protected server configuration. Site Health reports missing prerequisites. PHP intl enables raw internationalized email domains; punycode remains usable without it.
+7. Review **Zion Email Guard → Settings → Abuse Prevention**. Adjust shared-IP budgets and configure only the reverse proxies you actually trust. Optional DNS/Turnstile require an explicit choice; Turnstile secrets are encrypted or provided through protected server configuration. Site Health reports missing prerequisites. PHP intl enables raw internationalized email domains; punycode remains usable without it.
 
 Exclude checkout and verification routes from full-page and edge caches. Configure upstream caches that serve responses before WordPress runs. The shared verification interface uses WordPress translations and bundles Romanian strings. Disable message-content logging for OTP mail, which contains the transient code.
 
@@ -75,7 +75,7 @@ The Docker test project is named `zeg-foundation-tests` and uses isolated MariaD
 
 WP-CLI: `wp zion-email-guard health`, `wp zion-email-guard cleanup`, `wp zion-email-guard audit-check` and `wp zion-email-guard rotate-recipients` (bounded batches; see key-management documentation).
 
-Run `php tools/package.php` to create `build/zion-email-guard-0.7.0.zip`. The package uses the built-in PSR-4 loader and excludes development dependencies and test fixtures. Browser tests bind HTTPS only to localhost:9443 and install synthetic OTPs as keyed hashes using a guarded CLI fixture.
+Run `php tools/package.php` to create `build/zion-email-guard-0.7.1.zip`. The package uses the built-in PSR-4 loader and excludes development dependencies and test fixtures. Browser tests bind HTTPS only to localhost:9443 and install synthetic OTPs as keyed hashes using a guarded CLI fixture.
 
 ## Scope and limits
 

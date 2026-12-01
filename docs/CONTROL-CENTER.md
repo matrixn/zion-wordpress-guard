@@ -1,5 +1,7 @@
 # Zion Email Guard Control Center
 
+The WordPress **Zion Email Guard** menu contains the plugin's administration pages. Use **Settings → General**, **Appearance** or **Abuse Prevention** for the former WordPress Settings entries. The old email and audit bookmark opens **Email Logs**, with **Security Events** alongside it. **Checkout sessions** is available in this menu when WooCommerce is active. Bookmarked pages redirect for users with the destination permission.
+
 Open **Zion Email Guard** from the WordPress administration menu. The top-level page includes a setup checklist for platform health, checkout policy and a dummy mail test. Each view loads the WordPress scripts and styles it needs. Tables scroll within their region on narrow screens. Keyboard navigation, empty states and a tabular alternative to the chart are available.
 
 ## What the overview measures

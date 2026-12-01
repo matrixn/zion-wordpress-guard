@@ -443,7 +443,7 @@ foreach ( array( array( 'deny_domains' => array( 'example.test' ) ), array( 'all
 	}
 }
 
-		$settings = new SecuritySettings( $configuration, $crypto, $audit );
+		$settings = new SecuritySettings( $crypto, $audit );
 		$stored   = $settings->sanitize(
 			array(
 				'turnstile_mode'     => 'always',

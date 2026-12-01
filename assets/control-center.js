@@ -381,7 +381,8 @@
       tabs.append(tab);
     });
     app.replaceChildren(title('Settings'), help('Changes to protection, abuse, retention and integrations require security management permission. Code and proof lifetimes and rate limits are validated on the server.'), tabs, body);
-    void select('general');
+    const requestedTab = new URLSearchParams(window.location.search).get('tab');
+    void select(Object.hasOwn(config.tabs, requestedTab) ? requestedTab : 'general');
   }
   function onboarding() {
     const steps = [

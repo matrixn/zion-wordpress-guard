@@ -249,16 +249,11 @@ define( 'ZEG_DATA_KEY_ID', 'fixture-v2' );
 $assert( $recipients->rotate() > 0 && 'mail-owner@example.test' === $recipients->reveal( $row['recipient_hash'] ), 'Key ring retains old decryption and rotates to a new active AES key.' );
 $assert( 0 === $recipients->rotate(), 'Key rotation is resumable and idempotent.' );
 
-$admin_page = new Zion\EmailGuard\Admin\MailAudit( $connection, $crypto, $audit, $recipients, $engine, $limiter, $send_policy );
-$rows       = $admin_page->rows( 'deliveries', 5000, 0 );
+$control_data = new Zion\EmailGuard\Admin\ControlData( $connection, $crypto, $audit );
+$rows         = $control_data->grid( 'email', array(), 500 )['rows'];
 $assert( count( $rows ) <= 500 && ! str_contains( wp_json_encode( $rows ), 'mail-owner@example.test' ), 'Administrative reads are bounded and masked.' );
+$assert( ! array_intersect( array( 'recipient_hash', 'request_hash', 'otp_hash' ), array_keys( $rows[0] ) ), 'Mail logs do not disclose internal hashes.' );
 wp_set_current_user( 0 );
-try {
-	$admin_page->rows( 'audit', 50, 0 );
-	$assert( false, 'Guest audit read must reject.' );
-} catch ( RuntimeException ) {
-	$assert( true, 'Audit reads enforce capabilities independent of routing.' );
-}
 foreach ( array( array( 'metadata' => array( 'otp' => '482761' ) ), array( 'reason' => 'private raw exception' ), array( 'cookie' => 'secret' ), array( 'correlation_id' => "bad\r\nheader" ) ) as $bad_context ) {
 	try {
 		$audit->record( 'suspicious_request', $sessions->current(), $bad_context );

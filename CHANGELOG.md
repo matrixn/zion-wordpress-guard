@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1 — 2026-12-01
+
+- Consolidate plugin administration under Zion Email Guard. Keep old read-only bookmarks working through capability-checked redirects.
+- Integrate the Checkout sessions report into Control Center and preserve syntax validation settings and audited disclosure for dummy mail records.
+
 ## 0.7.0 — 2026-11-30
 
 - Add Control Center with UTC metrics and comparisons, live verification monitor, timelines, email logs, security events and a guided setup checklist.

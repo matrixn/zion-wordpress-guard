@@ -41,7 +41,7 @@ Cookie theft, same-origin XSS, server compromise and malicious administrators/pl
 
 ## Configuration and budgets
 
-Open **Settings → Zion — Verification security**. Settings require capability/nonce checks and are excluded from the public settings REST API. Policy changes are audited using a keyed administrator identifier, never settings values or secrets.
+Open **Zion Email Guard → Settings → Abuse Prevention**. Settings require capability/nonce checks and are excluded from the public settings REST API. Policy changes are audited using a keyed administrator identifier, never settings values or secrets.
 
 | Dimension | Default |
 | --- | --- |

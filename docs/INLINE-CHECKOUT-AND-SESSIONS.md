@@ -14,7 +14,7 @@ WordPress translation APIs are used throughout the new checkout interface. `lang
 
 ## Administrator experience
 
-**Settings → Zion — Checkout sessions** lists the latest 100 verification sessions, most recently observed first, with UTC first-touch timestamps for:
+**Zion Email Guard → Checkout sessions** lists the latest 100 verification sessions, most recently observed first, with UTC first-touch timestamps for:
 
 - Cart reached and checkout reached.
 - Email entered (a boolean milestone, without the address).
@@ -23,7 +23,7 @@ WordPress translation APIs are used throughout the new checkout interface. `lang
 
 After 30 minutes without an observation, an unsubmitted session is labeled inactive / possible abandonment. If an email was entered, that state is explicit. Returning activity restores active status. Submission means an order entered processing, not payment success. Counts cover the displayed sample only, not all-time conversion rates or distinct people. No recovery email is sent.
 
-Collection is enabled by default and can be disabled in **Settings → Zion Email Guard**. Disabling stops new browser collection and server milestone writes; existing data follows retention. Diagnostics use the existing hashed one-hour verification-session identifier, with no separate tracker cookie. Visible pages heartbeat every two minutes. Multiple tabs share milestones. Closing a tab sends no speculative abandonment beacon; time-based inference is computed in the report. Script blockers, network failure, expired cookies and different devices can fragment or omit observations. Cart contents and cart value are not collected. These limitations prevent treating observations as definitive abandonment or payment analytics.
+Collection is enabled by default and can be disabled in **Zion Email Guard → Settings → Privacy and Data**. Disabling stops new browser collection and server milestone writes; existing data follows retention. Diagnostics use the existing hashed one-hour verification-session identifier, with no separate tracker cookie. Visible pages heartbeat every two minutes. Multiple tabs share milestones. Closing a tab sends no speculative abandonment beacon; time-based inference is computed in the report. Script blockers, network failure, expired cookies and different devices can fragment or omit observations. Cart contents and cart value are not collected. These limitations prevent treating observations as definitive abandonment or payment analytics.
 
 ## Storage and security
 

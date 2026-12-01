@@ -73,8 +73,8 @@ final class Plugin {
 			$identity = new \Zion\EmailGuard\Verification\CustomerIdentity( $c->get( Crypto::class ), $c->get( Configuration::class ), $c->get( Connection::class ) );
 			$identity->register();
 			$registration = new Registration( $c->get( Guard::class ), $identity, $c->get( Connection::class ), $c->get( Configuration::class ) );
-			$mail         = new MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) );
-			$security     = new SecuritySettings( $c->get( Configuration::class ), $c->get( Crypto::class ), $c->get( Logger::class ) );
+			$mail         = new MailAudit( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ), $c->get( \Zion\EmailGuard\Mail\DeliveryEngine::class ), $c->get( Limiter::class ), $c->get( SendPolicy::class ) );
+			$security     = new SecuritySettings( $c->get( Crypto::class ), $c->get( Logger::class ) );
 			$control      = new ControlData( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) );
 			$actions      = new ControlActions( $c->get( Connection::class ), $c->get( Logger::class ), $control, $c->get( \Zion\EmailGuard\Audit\Recipients::class ), $c->get( Retention::class ), $c->get( Crypto::class ) );
 			$settings     = new ControlSettings( $c->get( Configuration::class ), $security, $mail, $c->get( Logger::class ), $control );
@@ -82,13 +82,13 @@ final class Plugin {
 			$registry->register(
 				new ClientAssets(),
 				$mail,
-				new ControlCenter(),
+				new ControlCenter( class_exists( 'WooCommerce' ) ? new JourneyDashboard( $c->get( Journeys::class ) ) : null ),
 				new ControlApi( $control, $actions, $settings, $mail, $c->get( HealthCheck::class ), $c->get( Logger::class ), $c->get( Crypto::class ) ),
 				$registration,
 				new Controller( $c->get( SessionManager::class ), $c->get( VerificationService::class ), $c->get( Limiter::class ), $c->get( PublicFlows::class ), $c->get( ClientIp::class ), $c->get( Turnstile::class ), $c->get( Logger::class ), $c->get( Crypto::class ), $c->get( Configuration::class ), $identity ),
 				$security,
 				new Widget( $c->get( Configuration::class ) ),
-				new Dashboard( $c->get( Connection::class ), $c->get( HealthCheck::class ) ),
+				new Dashboard( $c->get( HealthCheck::class ) ),
 				$c->get( Retention::class ),
 				new \Zion\EmailGuard\Privacy\PersonalData( $c->get( Connection::class ), $c->get( Crypto::class ), $c->get( Logger::class ) ),
 				new Commands( $c->get( HealthCheck::class ), $c->get( Retention::class ) )
@@ -118,7 +118,7 @@ final class Plugin {
 				);
 			}
 			if ( class_exists( 'WooCommerce' ) ) {
-				$registry->register( new Checkout( $c->get( Guard::class ), $registration, $c->get( Configuration::class ), $identity, $c->get( Connection::class ) ), new BlocksGate( $c->get( Guard::class ), $c->get( Configuration::class ), $identity ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ), new JourneyDashboard( $c->get( Journeys::class ) ) );
+				$registry->register( new Checkout( $c->get( Guard::class ), $registration, $c->get( Configuration::class ), $identity, $c->get( Connection::class ) ), new BlocksGate( $c->get( Guard::class ), $c->get( Configuration::class ), $identity ), new JourneyTracking( $c->get( Journeys::class ), $c->get( SessionManager::class ), $c->get( Limiter::class ), $c->get( Configuration::class ) ) );
 			}
 		} catch ( Throwable $error ) {
 			ErrorHandler::report( $error );

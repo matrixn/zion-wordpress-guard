@@ -11,6 +11,7 @@ async function login(page, admin = true) {
 test('Control Center navigation, metrics, monitor, settings and onboarding', async ({ page }) => {
   await login(page);
   await page.goto(root);
+  await expect(page.locator('#menu-settings a[href*="page=zion-email-guard"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Control Center', exact: true })).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Transport acceptance rate' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Provider-confirmed delivery' })).toBeVisible();
@@ -46,6 +47,16 @@ test('Control Center navigation, metrics, monitor, settings and onboarding', asy
   await page.getByRole('button', { name: 'Advanced', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Explicit checkout exemptions' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Platform diagnostics' })).toBeVisible();
+  for (const [legacy, tab, heading] of [
+    ['zion-email-guard', 'general', 'General'],
+    ['zion-email-guard-interface', 'appearance', 'Appearance'],
+    ['zion-email-guard-security', 'abuse', 'Abuse Prevention'],
+  ]) {
+    await page.goto('/wp-admin/options-general.php?page=' + legacy);
+    await expect(page).toHaveURL(root + '-settings&tab=' + tab);
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeVisible();
+  }
+  await expect(page.getByLabel('Email syntax validation')).toBeVisible();
 });
 
 test('Control Center denies ordinary customers', async ({ page }) => {

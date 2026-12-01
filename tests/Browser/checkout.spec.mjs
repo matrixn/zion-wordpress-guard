@@ -185,7 +185,9 @@ test('session report requires administrator access', async ({ page }) => {
   await page.locator('#wp-submit').click();
   await page.goto('/wp-admin/options-general.php?page=zion-email-guard-journeys');
   await expect(page.getByRole('heading', { name: 'Cart and checkout sessions', exact: true })).toBeVisible();
-  await expect(page.locator('table.widefat')).toContainText('Email entered');
+  await expect(page).toHaveURL(/admin\.php\?page=zion-email-guard-control-journeys$/);
+  await expect(page.getByRole('navigation', { name: 'Control Center' }).getByRole('link', { name: 'Checkout sessions' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('table')).toContainText('Email entered');
 });
 
 test('Romanian checkout shows the requested inline confirmation and modal destination', async ({ page }) => {

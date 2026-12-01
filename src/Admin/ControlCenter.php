@@ -12,17 +12,49 @@ final class ControlCenter implements Integration {
 		'monitor'  => array( 'Live Verification Monitor', Capabilities::LOGS ),
 		'email'    => array( 'Email Logs', Capabilities::LOGS ),
 		'events'   => array( 'Security Events', Capabilities::LOGS ),
+		'journeys' => array( 'Checkout sessions', Capabilities::LOGS ),
 		'settings' => array( 'Settings', Capabilities::SETTINGS ),
+	);
+	private const LEGACY = array(
+		'zion-email-guard'           => array( 'settings', 'general' ),
+		'zion-email-guard-interface' => array( 'settings', 'appearance' ),
+		'zion-email-guard-security'  => array( 'settings', 'abuse' ),
+		'zion-email-guard-audit'     => array( 'email', '' ),
+		'zion-email-guard-journeys'  => array( 'journeys', '' ),
 	);
 	private const SLUG   = 'zion-email-guard-control';
 	private array $hooks = array();
 
+	public function __construct( private readonly ?JourneyDashboard $journeys ) {}
+
 	public function register(): void {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'assets' ) );
-		foreach ( array( 'zeg_settings', 'zeg_frontend_settings', 'zeg_security_settings', 'zeg_mail_settings' ) as $group ) {
-			add_filter( 'option_page_capability_' . $group, static fn(): string => Capabilities::permits( Capabilities::SETTINGS ) && Capabilities::permits( Capabilities::SECURITY ) ? Capabilities::SETTINGS : 'do_not_allow' );
+		// Core checks plugin page access before admin_init.
+		add_action( 'admin_menu', array( $this, 'redirect_legacy' ), 5 );
+	}
+
+	public function redirect_legacy(): void {
+		global $pagenow;
+		if ( 'options-general.php' !== $pagenow || 'GET' !== sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ?? '' ) ) ) {
+			return;
 		}
+		$legacy = is_string( $_GET['page'] ?? null ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only route selection.
+		if ( ! isset( self::LEGACY[ $legacy ] ) ) {
+			return;
+		}
+		list( $view, $tab ) = self::LEGACY[ $legacy ];
+		$pages              = $this->pages();
+		if ( ! isset( $pages[ $view ] ) || ! Capabilities::permits( $pages[ $view ][1] ) ) {
+			wp_die( esc_html__( 'Sorry, you are not allowed to access this page.', 'zion-email-guard' ), '', array( 'response' => 403 ) );
+		}
+		$url = add_query_arg( 'page', $this->slug( $view ), admin_url( 'admin.php' ) );
+		wp_safe_redirect( '' !== $tab ? add_query_arg( 'tab', $tab, $url ) : $url );
+		exit;
+	}
+
+	private function pages(): array {
+		return $this->journeys ? self::PAGES : array_diff_key( self::PAGES, array( 'journeys' => true ) );
 	}
 
 	public function menu(): void {
@@ -30,7 +62,7 @@ final class ControlCenter implements Integration {
 		if ( $root ) {
 			$this->hooks[ $root ] = 'overview';
 		}
-		foreach ( self::PAGES as $key => list( $label, $capability ) ) {
+		foreach ( $this->pages() as $key => list( $label, $capability ) ) {
 			$hook = add_submenu_page( self::SLUG, $label . ' — Zion Email Guard', $label, $capability, $this->slug( $key ), 'overview' === $key ? '' : fn() => $this->render( $key ) );
 			if ( $hook ) {
 				$this->hooks[ $hook ] = $key;
@@ -47,6 +79,9 @@ final class ControlCenter implements Integration {
 			return;
 		}
 		wp_enqueue_style( 'zeg-control-center', plugins_url( 'assets/control-center.css', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION );
+		if ( 'journeys' === $this->hooks[ $hook ] ) {
+			return;
+		}
 		wp_enqueue_script( 'zeg-control-center', plugins_url( 'assets/control-center.js', ZION_EMAIL_GUARD_FILE ), array(), ZION_EMAIL_GUARD_ASSET_VERSION, true );
 		$data = array(
 			'api'         => rest_url( ControlApi::NAMESPACE . '/' ),
@@ -77,11 +112,17 @@ final class ControlCenter implements Integration {
 		}
 		echo '<main class="wrap zeg-control"><header class="zeg-control-header"><div><p>Zion Email Guard</p><h1>Control Center</h1></div><span class="zeg-version">' . esc_html( ZION_EMAIL_GUARD_VERSION ) . '</span></header>';
 		echo '<nav class="zeg-control-nav" aria-label="Control Center">';
-		foreach ( self::PAGES as $key => list( $label, $capability ) ) {
+		foreach ( $this->pages() as $key => list( $label, $capability ) ) {
 			if ( Capabilities::permits( $capability ) ) {
 				echo '<a href="' . esc_url( add_query_arg( 'page', $this->slug( $key ), admin_url( 'admin.php' ) ) ) . '"' . ( $page === $key ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 			}
 		}
-		echo '</nav><div id="zeg-control-feedback" role="status" aria-live="polite"></div><div id="zeg-control-app" aria-busy="true"><p>Loading Control Center…</p></div><noscript><p>Enable JavaScript and reload to use Control Center.</p></noscript></main>';
+		echo '</nav>';
+		if ( 'journeys' === $page ) {
+			$this->journeys?->render();
+		} else {
+			echo '<div id="zeg-control-feedback" role="status" aria-live="polite"></div><div id="zeg-control-app" aria-busy="true"><p>Loading Control Center…</p></div><noscript><p>Enable JavaScript and reload to use Control Center.</p></noscript>';
+		}
+		echo '</main>';
 	}
 }

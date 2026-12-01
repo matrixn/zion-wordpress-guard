@@ -55,6 +55,8 @@
 .zeg-pill:is(.is-verified,.is-accepted,.is-delivered) { background:#e2f5ea; color:#16513b; }
 .zeg-pill:is(.is-warning,.is-expiring,.is-deferred,.is-uncertain) { background:#fff2d6; color:#663c08; }
 .zeg-pill:is(.is-failed,.is-critical,.is-high,.is-blocked,.is-bounced,.is-revoked,.is-locked) { background:#fde6e4; color:#832b22; }
+.zeg-control .zeg-journey-summary { display:flex; flex-wrap:wrap; gap:.3rem 1.4rem; margin-block:1rem; }
+.zeg-control .zeg-journey-summary p { margin:0; }
 .zeg-detail { border:1px solid var(--zc-line); border-radius:14px; padding:1.1rem; max-block-size:87vh; inline-size:min(920px,94vw); overflow:auto; box-shadow:0 18px 70px #14273955; color:var(--zc-ink); }
 .zeg-detail::backdrop { background:#0b1729a6; }
 .zeg-settings-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:1rem; background:#fff; border:1px solid var(--zc-line); border-radius:13px; padding:1rem; }

@@ -5,7 +5,7 @@ $root = dirname(__DIR__);
 $target = $root . '/build';
 if (!is_dir($target) && !mkdir($target, 0755, true)) { throw new RuntimeException('Cannot create build directory.'); }
 $archive = new ZipArchive();
-$path = $target . '/zion-email-guard-0.7.0.zip';
+$path = $target . '/zion-email-guard-0.7.1.zip';
 if ($archive->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) { throw new RuntimeException('Cannot open archive.'); }
 $files = ['zion-email-guard.php', 'uninstall.php', 'README.md', 'readme.txt', 'CHANGELOG.md', 'LICENSE'];
 foreach (['src', 'assets', 'templates', 'languages', 'docs'] as $directory) {

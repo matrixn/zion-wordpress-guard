@@ -58,7 +58,13 @@ final class ControlActions {
 		$c   = $this->connection;
 		$f   = $c->table( 'flows' );
 		$row = $c->row( $c->db->prepare( "SELECT email_hash FROM `$f` WHERE id=%s", $id ) );
-		return $row ? $this->recipients->reveal( $row['email_hash'] ) : '';
+		if ( $row ) {
+			return $this->recipients->reveal( $row['email_hash'] );
+		}
+		// Dummy mail has a correlation reference but no verification flow.
+		$deliveries = $c->table( 'deliveries' );
+		$row        = $c->row( $c->db->prepare( "SELECT recipient_hash FROM `$deliveries` WHERE flow_id=%s AND recipient_hash<>'' ORDER BY id DESC LIMIT 1", $id ) );
+		return $row ? $this->recipients->reveal( $row['recipient_hash'] ) : '';
 	}
 
 	public function clear_expired(): int {
