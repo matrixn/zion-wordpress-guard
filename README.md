@@ -6,7 +6,7 @@ Standalone WordPress and WooCommerce email ownership verification by [Zion3D](ht
 
 Version 0.7.0 adds **Zion Email Guard → Control Center** to WordPress administration. Monitor verification, inspect safe mail and security metadata, manage explicit exemptions and configure the public interface. [Control Center guide](docs/CONTROL-CENTER.md)
 
-Version 0.7.0 is active on zion3d.ro with Strict checkout and verified schema 6. [Deployment record](docs/DEPLOYMENT-0.7.0-2026-11-30.md)
+Version 0.7.1 is active on zion3d.ro with consolidated Control Center navigation. [Deployment record](docs/DEPLOYMENT-0.7.1-2026-12-01.md)
 
 | Property | Value |
 | --- | --- |
